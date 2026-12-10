@@ -1013,6 +1013,7 @@ const en: Record<keyof typeof vi, string> = {
   'takeaway.full': 'Full',
   'takeaway.review': 'Review order',
   'takeaway.addOn': 'Add an extra',
+  'takeaway.geminiSource': 'Gemini pick',
   'takeaway.edit': 'Edit order',
   'takeaway.uncertain':
     'The result is unconfirmed. Resend this same order to check; do not create a new order.',

@@ -536,7 +536,14 @@ export function CartCheckoutDrawer({
                     (item) => !checkoutCart.some((line) => line.menuItem.id === item.id)
                   ) && (
                     <section aria-label={translate('takeaway.addOn')} className="space-y-2">
-                      <h4 className="text-sm font-semibold">{translate('takeaway.addOn')}</h4>
+                      <h4 className="flex items-center gap-2 text-sm font-semibold">
+                        {translate('takeaway.addOn')}
+                        {offers.data?.source === 'GEMINI' && (
+                          <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">
+                            {translate('takeaway.geminiSource')}
+                          </span>
+                        )}
+                      </h4>
                       {recommendations
                         .filter(
                           (item) => !checkoutCart.some((line) => line.menuItem.id === item.id)

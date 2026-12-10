@@ -997,6 +997,7 @@ const vi = {
   'takeaway.full': 'Hết',
   'takeaway.review': 'Xem lại đơn',
   'takeaway.addOn': 'Gọi kèm',
+  'takeaway.geminiSource': 'Gemini g\u1ee3i \u00fd',
   'takeaway.edit': 'Chỉnh sửa đơn',
   'takeaway.uncertain':
     'Chưa xác nhận được kết quả. Gửi lại cùng đơn để kiểm tra; không tạo đơn mới.',

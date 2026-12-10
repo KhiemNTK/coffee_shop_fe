@@ -12,6 +12,7 @@ export const posRecommendationsResponseSchema = z.object({
 
 const onlineRecommendationsSchema = posRecommendationsResponseSchema.extend({
   variant: z.enum(['CONTROL', 'TREATMENT']),
+  source: z.enum(['GEMINI', 'MARKET_BASKET']).default('MARKET_BASKET'),
 }).refine(result => result.variant !== 'CONTROL' || result.recommendations.length === 0)
 
 export function getOnlineRecommendations(clientRequestId: string, menuItemIds: string[], signal?: AbortSignal) {

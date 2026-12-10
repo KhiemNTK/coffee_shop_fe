@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { defaultMockAdminAuth, defaultMockAdminEmployee, envelope } from './helpers.js'
 
 const invoice = {
-  id: 'invoice-fixture',
+  id: 'b0000000-0000-4000-8000-000000000001',
   invoiceNumber: 'FE-TAKEAWAY-001',
   subTotal: '60000',
   discountAmount: '0',
@@ -131,7 +131,7 @@ test('takeaway invoice uses priceAtTime and its native dialog traps and returns 
       }),
     })
   )
-  await page.route('**/api/v1/invoices/invoice-fixture', (route) =>
+  await page.route('**/api/v1/invoices/b0000000-0000-4000-8000-000000000001', (route) =>
     route.fulfill({ json: envelope(invoice) })
   )
   await page.goto('/staff/invoices')
@@ -373,10 +373,10 @@ test('refund confirmation preserves its key after an uncertain provider response
   await page.route('**/api/v1/invoices?*', (route) =>
     route.fulfill({ json: envelope(pageData([paid])) })
   )
-  await page.route('**/api/v1/invoices/invoice-fixture', (route) =>
+  await page.route('**/api/v1/invoices/b0000000-0000-4000-8000-000000000001', (route) =>
     route.fulfill({ json: envelope(paid) })
   )
-  await page.route('**/api/v1/invoices/invoice-fixture/payment-attempts', (route) =>
+  await page.route('**/api/v1/invoices/b0000000-0000-4000-8000-000000000001/payment-attempts', (route) =>
     route.fulfill({
       json: envelope(
         pageData([
