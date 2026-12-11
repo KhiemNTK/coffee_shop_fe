@@ -75,7 +75,7 @@ export function Turnstile({
   const container = useRef<HTMLDivElement>(null)
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
-  const [responsiveSize, setResponsiveSize] = useState<'compact' | 'flexible'>('compact')
+  const [responsiveSize, setResponsiveSize] = useState<'compact' | 'flexible'>()
   const widgetSize = size ?? responsiveSize
 
   useEffect(() => {
@@ -89,6 +89,8 @@ export function Turnstile({
   }, [size])
 
   useEffect(() => {
+    // Wait for the first width measurement so the default size does not start a second challenge.
+    if (!widgetSize) return
     let cancelled = false
     let widget: string | undefined
     let api: TurnstileApi | undefined
@@ -140,7 +142,7 @@ export function Turnstile({
 
       <div
         ref={container}
-        className={`flex items-center justify-center rounded-lg border border-border/50 bg-muted/20 p-1 ${widgetSize === 'compact' ? 'min-h-[150px]' : 'min-h-[75px]'}`}
+        className={`flex items-center justify-center rounded-lg border border-border/50 bg-muted/20 p-1 ${!widgetSize || widgetSize === 'compact' ? 'min-h-[150px]' : 'min-h-[75px]'}`}
       />
 
       {failed && (
