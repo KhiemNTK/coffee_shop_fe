@@ -184,12 +184,12 @@ export function SiteHeader({
         </div>
       </div>
 
-      {showStaffShortcut && (
+      {(showStaffShortcut || account) && (
         <div className="border-t border-border bg-muted/40">
           <div className="mx-auto flex max-w-7xl justify-end px-4 sm:px-6">
             <Link to="/staff" className="inline-flex min-h-10 items-center gap-2 rounded-md px-2 text-sm font-medium text-primary hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary dark:text-emerald-300">
               <LayoutDashboard className="size-4 shrink-0" aria-hidden="true" />
-              {translate('customer.backToStaff')}
+              {translate(showStaffShortcut ? 'customer.backToStaff' : 'customer.staffPortal')}
             </Link>
           </div>
         </div>
@@ -228,13 +228,15 @@ export function SiteHeader({
               >
                 {translate(account ? 'customer.account' : 'wishlist.customerSignIn')}
               </Link>
-              <Link
-                to="/staff"
-                onClick={() => setMobileMenuOpen(false)}
-                className="px-3 py-3 text-sm text-muted-foreground"
-              >
-                {translate('customer.staffPortal')}
-              </Link>
+              {!showStaffShortcut && !account && (
+                <Link
+                  to="/staff"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="px-3 py-3 text-sm text-muted-foreground"
+                >
+                  {translate('customer.staffPortal')}
+                </Link>
+              )}
               <Link
                 to="/reservations"
                 onClick={() => setMobileMenuOpen(false)}

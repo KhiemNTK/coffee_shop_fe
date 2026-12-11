@@ -120,7 +120,7 @@ for (const customerSignedIn of [false, true]) {
       return route.fulfill({ status: 404, json: {} })
     })
     await page.goto('/staff')
-    await expect(page.getByRole('heading', { name: defaultMockAdminEmployee.fullName, exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Bàn làm việc', exact: true, level: 1 })).toBeVisible()
     if (info.project.name === 'desktop' && customerSignedIn) {
       for (const width of [640, 768, 1024, 1440]) {
         await page.setViewportSize({ width, height: 1000 })
@@ -168,15 +168,32 @@ for (const customerSignedIn of [false, true]) {
       await expect(back).toBeVisible()
     }
     await back.click()
-    await expect(preview.getByRole('heading', { name: defaultMockAdminEmployee.fullName, exact: true })).toBeVisible()
+    await expect(preview.getByRole('heading', { name: 'Bàn làm việc', exact: true, level: 1 })).toBeVisible()
     await page.reload()
-    await expect(page.getByRole('heading', { name: defaultMockAdminEmployee.fullName, exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Bàn làm việc', exact: true, level: 1 })).toBeVisible()
     const cookies = await context.cookies()
     for (const name of staffCookies) expect(cookies.find(cookie => cookie.name === name)?.value).toBe(`staff-fixture-${name}`)
     expect(staffMutations).toBe(0)
     await preview.close()
   })
 }
+
+test('a signed-in customer can reach staff sign-in without a staff cookie', async ({ page }) => {
+  await mockCustomer(page)
+  await page.route('**/api/v1/auth/**', route => route.fulfill({ status: 401, json: {} }))
+  await page.goto('/')
+
+  const header = page.locator('header')
+  await expect(header.getByText('Khách: customer@example.test')).toBeVisible()
+  const staffPortal = header.getByRole('link', { name: 'Khu vực nhân viên', exact: true })
+  await expect(staffPortal).toBeVisible()
+  await staffPortal.click()
+  await expect(page).toHaveURL(/\/sign-in$/)
+  await expect(page.getByRole('heading', { name: 'Đăng nhập nhân viên', exact: true })).toBeVisible()
+
+  await page.goto('/')
+  await expect(header.getByText('Khách: customer@example.test')).toBeVisible()
+})
 
 test('a storefront staff shortcut does not treat the CSRF cookie as authentication', async ({ page, context }) => {
   await context.addCookies([{ name: 'csrfToken', value: 'stale-navigation-hint', domain: 'localhost', path: '/' }])
