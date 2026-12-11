@@ -1,5 +1,6 @@
 import { test, expect } from '../fixtures/live-backend'
-import { createHash, randomUUID } from 'node:crypto'
+import { createHmac, randomUUID } from 'node:crypto'
+import { backendTestEnvironment } from '../backend-environment'
 
 test('online cohorts reach cash collection with one exposure and server-authoritative conversion', async ({ backend, page, context }, info) => {
   const { prisma, ids, prefix, cookies } = backend
@@ -13,11 +14,15 @@ test('online cohorts reach cash collection with one exposure and server-authorit
   expect(posCandidates).toMatchObject([{ id: ids.candidate, optionGroups: [{ options: [{ id: ids.option }] }] }])
   // Give the browser distinct UUIDs from the selected cohort so additional
   // allocations by the cart do not change the real backend assignment.
+  const { JWT_SECRET: testAssignmentKey } = backendTestEnvironment()
   function cohortKeys(treatment: boolean) {
     const keys: ReturnType<typeof randomUUID>[] = []
     while (keys.length < 16) {
       const key = randomUUID()
-      if ((createHash('sha256').update(key).digest()[0]! % 2 === 1) === treatment) keys.push(key)
+      const assignment = createHmac('sha256', testAssignmentKey)
+        .update(`recommendation-variant:${key}`)
+        .digest()[0]!
+      if ((assignment % 2 === 1) === treatment) keys.push(key)
     }
     return keys
   }

@@ -41,7 +41,7 @@ async function createBackendFixture(requestFactory: typeof import('@playwright/t
         googleSubject: 'fixture-subject-' + ids.googleEmployee
       }
     }),
-    prisma.role.create({ data: { id: ids.role, name: prefix } }),
+    prisma.role.create({ data: { id: ids.role, name: prefix + '-role' } }),
     prisma.employeeRole.create({ data: { employeeId: ids.employee, roleId: ids.role } }),
     prisma.rolePermission.createMany({
       data: permissions.map((permission: { id: string }) => ({
