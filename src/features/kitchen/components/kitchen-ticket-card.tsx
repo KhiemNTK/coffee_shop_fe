@@ -55,7 +55,7 @@ export function KitchenTicketCard({
     <article
       aria-label={`Vé bếp ${ticket.ticketNumber}`}
       className={cn(
-        'min-w-0 overflow-hidden rounded-lg border border-border bg-card shadow-xs',
+        'min-w-0 overflow-hidden rounded-xl border border-border bg-card shadow-xs',
         overdue
           ? 'border-l-4 border-l-destructive'
           : warning
@@ -63,9 +63,9 @@ export function KitchenTicketCard({
             : '',
       )}
     >
-      <header className="space-y-2 border-b border-border px-4 py-3">
+      <header className={cn('space-y-2 border-b border-border bg-muted/30 px-3.5 py-3', overdue && 'bg-destructive/5', warning && 'bg-amber-50 dark:bg-amber-950/25')}>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <strong className="break-words text-base" title={ticket.id}>
+          <strong className="min-w-0 break-words text-base tabular-nums" title={ticket.id}>
             #{ticket.ticketNumber}
           </strong>
           <Badge
@@ -93,12 +93,13 @@ export function KitchenTicketCard({
           <span className="break-words">{ticket.station.name}</span>
         </div>
       </header>
-      <div className="divide-y divide-border px-4">
+      <div className="divide-y divide-border px-3.5">
         {ticket.items.map((item) => (
           <div key={item.id} className="space-y-2 py-3">
-            <span className="block break-words text-sm font-semibold">
-              {item.quantity}x {item.itemName}
-            </span>
+            <div className="flex items-start gap-2">
+              <span className="min-w-8 shrink-0 rounded-md bg-muted px-1.5 py-1 text-center text-xs font-bold tabular-nums">{item.quantity}×</span>
+              <span className="min-w-0 break-words pt-0.5 text-sm font-semibold leading-snug">{item.itemName}</span>
+            </div>
             <OrderOptions options={item.selectedOptions} />
             {item.remake && (
               <div className="space-y-1">
@@ -113,7 +114,7 @@ export function KitchenTicketCard({
               </p>
             )}
             {item.note && (
-              <p className="break-words border-l-2 border-amber-400 bg-amber-50 px-2.5 py-2 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
+              <p className="break-words rounded-r-md border-l-2 border-amber-400 bg-amber-50 px-2.5 py-2 text-sm leading-relaxed text-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
                 {translate('ops.kitchen.note')}: {item.note}
               </p>
             )}

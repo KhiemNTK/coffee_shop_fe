@@ -14,10 +14,10 @@ interface DiningTableKpisProps {
 
 export function DiningTableKpis({ stats }: DiningTableKpisProps) {
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
+    <div className="grid grid-cols-2 gap-3 @min-[43rem]:grid-cols-4">
       {/* Total Tables */}
       <Card className="border border-border/70 bg-card shadow-xs transition-shadow hover:shadow-sm">
-        <CardContent className="p-4 sm:p-5">
+        <CardContent className="p-3.5 sm:p-4">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
               Tổng số bàn
@@ -26,7 +26,7 @@ export function DiningTableKpis({ stats }: DiningTableKpisProps) {
               <Armchair className="h-4 w-4" />
             </div>
           </div>
-          <div className="mt-3 flex items-baseline gap-2">
+          <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1">
             <span className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground tabular-nums">
               {stats.total}
             </span>
@@ -37,7 +37,7 @@ export function DiningTableKpis({ stats }: DiningTableKpisProps) {
 
       {/* Empty Tables */}
       <Card className="border border-emerald-500/20 bg-card shadow-xs transition-shadow hover:shadow-sm">
-        <CardContent className="p-4 sm:p-5">
+        <CardContent className="p-3.5 sm:p-4">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-semibold text-emerald-800 dark:text-emerald-300 uppercase tracking-wider flex items-center gap-1.5">
               <span className="h-2 w-2 rounded-full bg-emerald-500" />
@@ -47,7 +47,7 @@ export function DiningTableKpis({ stats }: DiningTableKpisProps) {
               <Coffee className="h-4 w-4" />
             </div>
           </div>
-          <div className="mt-3 flex items-baseline gap-2">
+          <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1">
             <span className="text-2xl sm:text-3xl font-bold tracking-tight text-emerald-700 dark:text-emerald-400 tabular-nums">
               {stats.empty}
             </span>
@@ -60,7 +60,7 @@ export function DiningTableKpis({ stats }: DiningTableKpisProps) {
 
       {/* Occupied Tables */}
       <Card className="border border-amber-500/20 bg-card shadow-xs transition-shadow hover:shadow-sm">
-        <CardContent className="p-4 sm:p-5">
+        <CardContent className="p-3.5 sm:p-4">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-semibold text-amber-800 dark:text-amber-300 uppercase tracking-wider flex items-center gap-1.5">
               <span className="h-2 w-2 rounded-full bg-amber-500" />
@@ -70,7 +70,7 @@ export function DiningTableKpis({ stats }: DiningTableKpisProps) {
               <UtensilsCrossed className="h-4 w-4" />
             </div>
           </div>
-          <div className="mt-3 flex items-baseline gap-2">
+          <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1">
             <span className="text-2xl sm:text-3xl font-bold tracking-tight text-amber-700 dark:text-amber-400 tabular-nums">
               {stats.occupied}
             </span>
@@ -83,7 +83,7 @@ export function DiningTableKpis({ stats }: DiningTableKpisProps) {
 
       {/* Reserved Tables */}
       <Card className="border border-purple-500/20 bg-card shadow-xs transition-shadow hover:shadow-sm">
-        <CardContent className="p-4 sm:p-5">
+        <CardContent className="p-3.5 sm:p-4">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-semibold text-purple-800 dark:text-purple-300 uppercase tracking-wider flex items-center gap-1.5">
               <span className="h-2 w-2 rounded-full bg-purple-500" />
@@ -93,7 +93,7 @@ export function DiningTableKpis({ stats }: DiningTableKpisProps) {
               <Calendar className="h-4 w-4" />
             </div>
           </div>
-          <div className="mt-3 flex items-baseline gap-2">
+          <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1">
             <span className="text-2xl sm:text-3xl font-bold tracking-tight text-purple-700 dark:text-purple-400 tabular-nums">
               {stats.reserved}
             </span>

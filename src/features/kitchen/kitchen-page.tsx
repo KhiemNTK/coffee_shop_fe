@@ -174,7 +174,8 @@ export default function KitchenPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto max-w-[100rem] min-w-0 space-y-4 sm:space-y-5">
+      <div className="rounded-2xl border border-border bg-card p-4 shadow-xs sm:p-5">
       <OperationsHeader
         title={translate('ops.kitchen.title')}
         meta={
@@ -187,7 +188,7 @@ export default function KitchenPage() {
                 role="status"
                 aria-atomic="true"
                 variant={sseStatus === 'connected' ? 'success' : 'warning'}
-                className="rounded-md"
+                className="min-h-8 rounded-full px-3"
               >
                 <Radio size={13} aria-hidden="true" />
                 {!canReadTickets
@@ -256,6 +257,7 @@ export default function KitchenPage() {
           </>
         }
       />
+      </div>
 
       {soundFailed && <p role="status" className="text-sm text-destructive">{translate('payment.soundUnavailable')}</p>}
 
@@ -301,7 +303,7 @@ export default function KitchenPage() {
           {stationsQuery.isError && <p role="alert">{errorMessage(stationsQuery.error)}</p>}
 
           {/* Thanh bộ lọc Quầy Bếp (Station Filter) & Trạng thái hoàn thành */}
-          <KitchenStationsBar
+          {canReadTickets && <KitchenStationsBar
             stations={
               stationsQuery.data ??
               workloadQuery.data?.stations.map((station) => ({
@@ -329,7 +331,7 @@ export default function KitchenPage() {
                 setFilters({ includeCompleted: value ? 'true' : null, page: null })
               })
             }}
-          />
+          />}
 
           {/* Lưới hiển thị các thẻ vé bếp (Kitchen Tickets) */}
           {canReadTickets && (
@@ -339,6 +341,13 @@ export default function KitchenPage() {
               isError={ticketsQuery.isError || ticketsQuery.isPaused}
               error={ticketsQuery.error}
               onRetry={() => void ticketsQuery.refetch()}
+              onResetFilters={selectedStationId || includeScheduled || includeCompleted
+                ? () => startTransition(() => {
+                  setDisplayIncludeScheduled(false)
+                  setDisplayIncludeCompleted(false)
+                  setFilters({ stationId: null, includeScheduled: null, includeCompleted: null, page: null })
+                })
+                : undefined}
               nowMs={nowMs}
               dueSoonWindowSeconds={
                 workloadQuery.isSuccess ? workloadQuery.data.dueSoonWindowSeconds : undefined
@@ -354,7 +363,7 @@ export default function KitchenPage() {
               }
             />
           )}
-          {ticketsQuery.isSuccess && (
+          {ticketsQuery.isSuccess && ticketsQuery.data.totalPages > 1 && (
             <Pagination
               page={page}
               totalPages={ticketsQuery.data.totalPages}

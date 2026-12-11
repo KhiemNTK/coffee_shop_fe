@@ -256,7 +256,7 @@ export function DiningTablesPage() {
   }
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6 lg:p-8">
+    <div className="@container mx-auto max-w-7xl min-w-0 space-y-4 sm:space-y-5">
       {/* Toast Notification */}
       {actionSuccess && (
         <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">
@@ -275,15 +275,15 @@ export function DiningTablesPage() {
       )}
 
       {/* Header Bar */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-card p-4 shadow-xs sm:p-5">
         <div>
           <div className="flex items-center gap-3.5">
-            <div className="flex h-13 w-13 items-center justify-center rounded-2xl bg-[#FFF3E3] text-[#E87800] border border-amber-200/60 shadow-xs shrink-0">
-              <LayoutGrid className="h-6 w-6" />
+            <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary dark:text-emerald-300">
+              <LayoutGrid className="size-5" aria-hidden="true" />
             </div>
             <div>
-              <h1 className="text-2xl sm:text-[26px] font-bold text-foreground">
-                Sơ đồ & Quản lý Bàn ăn
+              <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+                Sơ đồ bàn
               </h1>
               <p className="text-sm text-muted-foreground mt-0.5" role="status">
                 {fetchError ? 'Không cập nhật được tình trạng bàn.' : dataUpdatedAt
@@ -293,7 +293,7 @@ export function DiningTablesPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="outline"
             size="sm"
@@ -301,7 +301,7 @@ export function DiningTablesPage() {
             aria-label="Làm mới danh sách bàn"
             title="Làm mới danh sách bàn"
             disabled={isLoading || isRefetching}
-            className="gap-2 h-9 px-3.5 border-border/80 bg-card text-foreground/80 hover:bg-muted"
+            className="min-h-10"
           >
             <RefreshCw className={`h-4 w-4 ${isRefetching ? 'animate-spin' : ''}`} />
             <span className="hidden sm:inline">Làm mới</span>
@@ -311,14 +311,14 @@ export function DiningTablesPage() {
             <Button
               onClick={handleOpenCreate}
               size="sm"
-              className="gap-2 bg-primary hover:bg-primary-hover text-white h-9 px-4 font-semibold shadow-xs"
+              className="min-h-10"
             >
               <Plus className="h-4 w-4" />
               <span>Thêm bàn mới</span>
             </Button>
           )}
         </div>
-      </div>
+      </header>
 
       {/* KPI Metric Cards */}
       {!isLoading && !fetchError && <DiningTableKpis stats={stats} />}
@@ -326,24 +326,48 @@ export function DiningTablesPage() {
       {/* Filter and Control Bar */}
       <Card className="border border-border/80 bg-card shadow-xs rounded-xl">
         <CardContent className="p-3 sm:p-4">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-2.5">
             {/* Search Input */}
-            <div className="relative flex-1">
-              <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <div className="relative min-w-0 flex-1 basis-56">
+              <Search aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 aria-label="Tìm bàn theo tên hoặc ID"
                 type="text"
-                placeholder="Tìm kiếm bàn theo tên hoặc ID (ví dụ: Bàn 01, VIP, Tầng 2...)"
+                placeholder="Tìm bàn theo tên hoặc ID"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-9.5 h-10 text-sm bg-surface-soft/60 border-border/80 focus:bg-card"
+                className="h-11 pl-10"
               />
             </div>
 
             {/* Filter Tabs & Options */}
             <div className="flex flex-wrap items-center gap-2">
-              {/* Status Segmented Buttons */}
-              <div className="inline-flex rounded-lg border border-border/80 bg-muted/30 p-1 gap-1">
+              {/* Sort Dropdown */}
+              <select
+                aria-label="Sắp xếp danh sách bàn"
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+                className="h-11 min-w-0 rounded-lg border border-border bg-card px-3 text-sm text-foreground focus:outline-hidden focus:ring-2 focus:ring-ring"
+              >
+                <option value="name_asc">Tên (A → Z)</option>
+                <option value="name_desc">Tên (Z → A)</option>
+                <option value="status">Trạng thái ưu tiên</option>
+              </select>
+
+              <div role="group" aria-label="Cách hiển thị bàn" className="inline-flex gap-1 rounded-lg border border-border bg-muted/30 p-1">
+                <button type="button" aria-label="Chế độ lưới" aria-pressed={viewMode === 'grid'} onClick={() => setViewMode('grid')}
+                  className="grid size-9 place-items-center rounded-md text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-primary aria-pressed:text-primary-foreground">
+                  <LayoutGrid className="size-4" aria-hidden="true" />
+                </button>
+                <button type="button" aria-label="Chế độ danh sách" aria-pressed={viewMode === 'table'} onClick={() => setViewMode('table')}
+                  className="grid size-9 place-items-center rounded-md text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-primary aria-pressed:text-primary-foreground">
+                  <List className="size-4" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+            </div>
+            <div role="group" aria-label="Lọc theo trạng thái bàn" className="flex flex-wrap gap-2 border-t border-border pt-3">
                 {(
                   [
                     { key: 'ALL', label: 'Tất cả', count: stats.total },
@@ -358,65 +382,23 @@ export function DiningTablesPage() {
                     onClick={() => setStatusFilter(tab.key)}
                     aria-pressed={statusFilter === tab.key}
                     disabled={isLoading || Boolean(fetchError)}
-                    className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                    className={`inline-flex min-h-10 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring ${
                       statusFilter === tab.key
-                        ? 'bg-[#062F29] text-white shadow-xs font-semibold'
-                        : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
+                        ? 'border-primary bg-primary text-primary-foreground font-semibold'
+                        : 'border-border text-muted-foreground hover:text-foreground hover:bg-muted'
                     }`}
                   >
                     {'dotColor' in tab && tab.dotColor && (
                       <span className={`h-1.5 w-1.5 rounded-full ${tab.dotColor}`} />
                     )}
                     <span>{tab.label}</span>
-                    <span className={statusFilter === tab.key ? 'text-white/80' : 'text-muted-foreground'}>
+                    <span className="tabular-nums opacity-80">
                       ({isLoading || fetchError ? '—' : tab.count})
                     </span>
                   </button>
                 ))}
               </div>
 
-              {/* Sort Dropdown */}
-              <select
-                aria-label="Sắp xếp danh sách bàn"
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as any)}
-                className="h-9 rounded-lg border border-border/80 bg-card px-2.5 text-xs text-foreground focus:outline-hidden focus:ring-2 focus:ring-ring"
-              >
-                <option value="name_asc">Tên (A → Z)</option>
-                <option value="name_desc">Tên (Z → A)</option>
-                <option value="status">Trạng thái ưu tiên</option>
-              </select>
-
-              {/* View Switcher */}
-              <div className="inline-flex rounded-lg border border-border/80 bg-muted/30 p-1">
-                <button
-                  type="button"
-                  aria-label="Chế độ lưới"
-                  onClick={() => setViewMode('grid')}
-                  className={`rounded-md p-1.5 text-xs transition-colors ${
-                    viewMode === 'grid'
-                      ? 'bg-[#062F29] text-white shadow-xs'
-                      : 'text-muted-foreground hover:text-foreground'
-                  }`}
-                  title="Chế độ thẻ lưới"
-                >
-                  <LayoutGrid className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  aria-label="Chế độ danh sách"
-                  onClick={() => setViewMode('table')}
-                  className={`rounded-md p-1.5 text-xs transition-colors ${
-                    viewMode === 'table'
-                      ? 'bg-[#062F29] text-white shadow-xs'
-                      : 'text-muted-foreground hover:text-foreground'
-                  }`}
-                  title="Chế độ bảng danh sách"
-                >
-                  <List className="h-4 w-4" />
-                </button>
-              </div>
-            </div>
           </div>
         </CardContent>
       </Card>
@@ -450,11 +432,14 @@ export function DiningTablesPage() {
               ? 'Thử thay đổi bộ lọc tìm kiếm hoặc từ khóa để xem kết quả khác.'
               : 'Hệ thống chưa có bàn nào. Hãy thêm bàn mới để bắt đầu phục vụ.'}
           </p>
+          {(searchQuery || statusFilter !== 'ALL') && <Button variant="outline" size="sm" className="mt-4 min-h-10" onClick={() => { setSearchQuery(''); setStatusFilter('ALL') }}>
+            Bỏ bộ lọc
+          </Button>}
           {canCreate && !searchQuery && statusFilter === 'ALL' && (
             <Button
               onClick={handleOpenCreate}
               size="sm"
-              className="mt-4 gap-2 bg-amber-600 hover:bg-amber-700 text-white"
+              className="mt-4 min-h-10"
             >
               <Plus className="h-4 w-4" />
               Thêm bàn đầu tiên

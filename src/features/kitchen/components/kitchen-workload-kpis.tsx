@@ -11,6 +11,7 @@ export function KitchenWorkloadKpis({ workload }: { workload: KitchenWorkload })
   return (
     <OperationsSummary
       label={translate('ops.kitchen.workload')}
+      variant="cards"
       metrics={[
         { label: translate('ops.kitchen.units'), value: total('openUnitCount'), icon: Utensils },
         { label: translate('ops.kitchen.tickets'), value: total('openTicketCount'), icon: Clock },

@@ -4,7 +4,6 @@ import {
   Armchair,
   ArrowRightLeft,
   Calendar,
-  CheckCircle2,
   Clock,
   Coffee,
   Edit2,
@@ -45,28 +44,31 @@ export function DiningTablesGrid({
   const navigate = useNavigate()
 
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+    <div className="grid gap-3 @min-[31rem]:grid-cols-2 @min-[49rem]:grid-cols-3 @min-[66rem]:grid-cols-4">
       {tables.map((table) => {
         const activeSession = table.orderSessions?.[0]
         const orderItemsCount = activeSession?.orderItems?.length ?? 0
         const sessionDuration = formatSessionDuration(activeSession?.createdAt)
         const isOver24h = isSessionOver24h(activeSession?.createdAt)
+        const canManageTable = canUpdate || (table.status === 'EMPTY'
+          ? canDelete
+          : canClear || (table.status === 'OCCUPIED' && canTransfer))
 
         return (
           <div
             key={table.id}
             className={cn(
-              'group relative flex flex-col justify-between rounded-2xl border bg-card p-4 transition-all duration-200 hover:shadow-md',
+              'flex min-w-0 flex-col rounded-2xl border bg-card p-3.5 shadow-xs transition-colors sm:p-4',
               table.status === 'OCCUPIED'
-                ? 'border-amber-500/40 bg-card hover:border-amber-500/70 shadow-xs'
+                ? 'border-amber-500/40 hover:border-amber-500/70'
                 : table.status === 'RESERVED'
-                  ? 'border-purple-500/40 bg-card hover:border-purple-500/70 shadow-xs'
-                  : 'border-border/80 bg-card hover:border-emerald-500/50 shadow-xs',
+                  ? 'border-purple-500/40 hover:border-purple-500/70'
+                  : 'border-border hover:border-emerald-500/50',
             )}
           >
             {/* Card Top: Name & Status */}
             <div>
-              <div className="flex items-start justify-between gap-2 min-w-0">
+              <div className="flex min-w-0 items-start justify-between gap-2">
                 <div className="flex items-center gap-2.5 min-w-0 flex-1">
                   <div
                     className={cn(
@@ -78,18 +80,15 @@ export function DiningTablesGrid({
                           : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20',
                     )}
                   >
-                    <Armchair className="h-5 w-5" />
+                    <Armchair className="size-5" aria-hidden="true" />
                   </div>
                   <div className="min-w-0 flex-1">
                     <h3
-                      className="font-bold text-base text-foreground leading-tight break-words line-clamp-2"
+                      className="break-words text-base font-semibold leading-snug text-foreground"
                       title={table.name}
                     >
                       {table.name}
                     </h3>
-                    <span className="text-[11px] text-muted-foreground font-mono truncate block font-medium">
-                      ID: {table.id.slice(0, 8)}
-                    </span>
                   </div>
                 </div>
 
@@ -126,9 +125,8 @@ export function DiningTablesGrid({
               </div>
 
               {/* Card Middle: Active Session Details if OCCUPIED */}
-              <div className="mt-3.5 space-y-2 border-t border-border/60 pt-3 text-xs">
-                {table.status === 'OCCUPIED' && (
-                  <div className="space-y-2 rounded-xl bg-muted/40 p-2.5 border border-border/60">
+              {table.status === 'OCCUPIED' && (
+                  <div className="mt-3 space-y-2 rounded-xl border border-border bg-muted/30 p-2.5">
                     <div className="flex items-center justify-between text-xs">
                       <span className="flex items-center gap-1 font-medium text-muted-foreground">
                         <Clock className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
@@ -167,32 +165,17 @@ export function DiningTablesGrid({
                       </span>
                     </div>
                   </div>
-                )}
-
-                {table.status === 'EMPTY' && (
-                  <div className="flex items-center gap-2 py-2 font-medium text-xs text-muted-foreground">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                    <span>Sẵn sàng đón tiếp khách mới</span>
-                  </div>
-                )}
-
-                {table.status === 'RESERVED' && (
-                  <div className="flex items-center gap-2 py-2 font-medium text-xs text-muted-foreground">
-                    <Calendar className="h-4 w-4 shrink-0 text-purple-600 dark:text-purple-400" />
-                    <span>Đã được giữ chỗ theo lịch</span>
-                  </div>
-                )}
-              </div>
+              )}
             </div>
 
             {/* Card Bottom Actions */}
-            <div className="mt-4 flex flex-col gap-2 border-t border-border/60 pt-3">
+            <div className="mt-auto flex flex-col gap-2 pt-3 empty:hidden">
               {/* Primary Workflow Button */}
               {table.status === 'OCCUPIED' && activeSession && canAccessPos && (
                 <Button
                   size="sm"
                   onClick={() => navigate(`/staff/pos/sessions/${activeSession.id}`)}
-                  className="w-full gap-1.5 bg-[#E87800] hover:bg-[#d06b00] text-white text-xs h-8 shadow-xs font-semibold"
+                  className="min-h-10 w-full whitespace-normal"
                 >
                   <UtensilsCrossed className="h-3.5 w-3.5" />
                   Vào đơn POS
@@ -204,7 +187,7 @@ export function DiningTablesGrid({
                   size="sm"
                   variant="outline"
                   onClick={() => navigate('/staff/pos')}
-                  className="w-full gap-1.5 text-primary border-primary/40 hover:bg-primary/5 text-xs h-8 shadow-xs font-semibold"
+                  className="min-h-10 w-full whitespace-normal border-primary/35 text-primary dark:text-emerald-300"
                 >
                   <Coffee className="h-3.5 w-3.5" />
                   Mở bàn tại POS
@@ -216,7 +199,7 @@ export function DiningTablesGrid({
                   size="sm"
                   variant="outline"
                   onClick={() => navigate('/staff/reservations')}
-                  className="w-full gap-1.5 text-purple-700 border-purple-500/30 hover:bg-purple-500/10 dark:text-purple-300 dark:border-purple-500/30 text-xs h-8 shadow-xs"
+                  className="min-h-10 w-full whitespace-normal text-purple-700 border-purple-500/30 hover:bg-purple-500/10 dark:text-purple-300"
                 >
                   <Calendar className="h-3.5 w-3.5" />
                   Xem lịch đặt bàn
@@ -224,14 +207,15 @@ export function DiningTablesGrid({
               )}
 
               {/* Secondary Table Management Actions */}
-              <div className="flex items-center justify-between gap-1 pt-1">
+              {canManageTable && <div className="flex items-center justify-between gap-1 border-t border-border pt-1">
                 <div className="flex items-center gap-1">
                   {/* Edit Name */}
                   {canUpdate && (
                     <button
                       type="button"
                       onClick={() => onEdit(table)}
-                      className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+                      className="grid size-9 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                      aria-label={`Đổi tên bàn ${table.name}`}
                       title="Đổi tên bàn"
                     >
                       <Edit2 className="h-3.5 w-3.5" />
@@ -243,7 +227,8 @@ export function DiningTablesGrid({
                     <button
                       type="button"
                       onClick={() => onTransfer(table)}
-                      className="rounded-lg p-1.5 text-muted-foreground hover:bg-amber-500/10 hover:text-amber-700 dark:hover:text-amber-300 transition-colors"
+                      className="grid size-9 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-amber-500/10 hover:text-amber-700 focus-visible:ring-2 focus-visible:ring-ring dark:hover:text-amber-300"
+                      aria-label={`Chuyển bàn ${table.name}`}
                       title="Chuyển bàn sang bàn khác"
                     >
                       <ArrowRightLeft className="h-3.5 w-3.5" />
@@ -255,7 +240,8 @@ export function DiningTablesGrid({
                     <button
                       type="button"
                       onClick={() => onClear(table)}
-                      className="rounded-lg p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors"
+                      className="grid size-9 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring"
+                      aria-label={`Giải phóng bàn ${table.name}`}
                       title="Dọn / Giải phóng bàn"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
@@ -268,13 +254,14 @@ export function DiningTablesGrid({
                   <button
                     type="button"
                     onClick={() => onDelete(table)}
-                    className="rounded-lg p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors"
+                    className="grid size-9 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring"
+                    aria-label={`Xóa bàn ${table.name}`}
                     title="Xóa bàn"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
                 )}
-              </div>
+              </div>}
             </div>
           </div>
         )

@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { CheckCircle2, Clock, Flame } from 'lucide-react'
+import { CheckCircle2, ClipboardList, Clock, Flame } from 'lucide-react'
 import { Button } from '../../../shared/ui/button'
 import { errorMessage } from '../../../shared/api/client'
 import type { KitchenTicket, KitchenTicketItem } from '../kitchen.api'
@@ -11,6 +11,7 @@ interface KitchenTicketsGridProps {
   isError: boolean
   error: unknown
   onRetry: () => void
+  onResetFilters?: () => void
   nowMs: number
   dueSoonWindowSeconds?: number
   onAdvanceItemStatus: (item: KitchenTicketItem) => void
@@ -23,6 +24,7 @@ export function KitchenTicketsGrid({
   isError,
   error,
   onRetry,
+  onResetFilters,
   nowMs,
   dueSoonWindowSeconds,
   onAdvanceItemStatus,
@@ -32,32 +34,32 @@ export function KitchenTicketsGrid({
   if (isLoading) {
     return (
       <div
-        className="flex min-h-[300px] items-center justify-center p-8 text-muted-foreground"
+        className="flex min-h-48 items-center justify-center rounded-2xl border border-border bg-card p-6 text-sm text-muted-foreground"
         role="status"
       >
-        <p className="animate-pulse">Đang tải danh sách vé bếp…</p>
+        <p className="motion-safe:animate-pulse">{translate('ops.kitchen.loadingTickets')}</p>
       </div>
     )
   }
 
   if (isError && tickets.length === 0) {
     return (
-      <div className="space-y-3 py-6 text-center">
+      <div className="space-y-3 rounded-2xl border border-destructive/20 bg-card p-6 text-center">
         <p className="font-semibold text-destructive" role="alert">
           {errorMessage(error)}
         </p>
-        <Button onClick={onRetry} className="mt-4 cursor-pointer">
-          Thử lại
-        </Button>
+        <Button variant="outline" onClick={onRetry}>{translate('common.retry')}</Button>
       </div>
     )
   }
 
   if (tickets.length === 0) {
     return (
-      <p role="status" className="py-8 text-center text-sm text-muted-foreground">
-        Không có vé bếp trong bộ lọc hiện tại.
-      </p>
+      <div className="flex min-h-48 flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-border bg-card p-6 text-center">
+        <span className="grid size-11 place-items-center rounded-xl bg-primary/10 text-primary dark:text-emerald-300"><ClipboardList size={22} aria-hidden="true" /></span>
+        <p role="status" className="text-sm font-medium">{translate('ops.kitchen.emptyTickets')}</p>
+        {onResetFilters && <Button variant="outline" size="sm" className="min-h-10" onClick={onResetFilters}>{translate('ops.kitchen.resetFilters')}</Button>}
+      </div>
     )
   }
 
@@ -119,7 +121,7 @@ export function KitchenTicketsGrid({
       {scheduled.length > 0 && (
         <section
           aria-label={translate('ops.kitchen.scheduled')}
-          className="space-y-3 border-b border-border pb-4"
+          className="space-y-3 rounded-2xl border border-border bg-muted/25 p-3 sm:p-4"
         >
           <h2 className="text-sm font-semibold">
             {translate('ops.kitchen.scheduled')} ({scheduled.length})
@@ -129,14 +131,14 @@ export function KitchenTicketsGrid({
       )}
       <div className="operations-lanes">
         {lanes.map(({ key, label, icon: Icon, tickets: list, color }) => (
-          <section key={key} aria-label={label} className={`min-w-0 space-y-3 p-3 ${color}`}>
-            <h2 className="flex items-center justify-between gap-2 text-sm font-semibold">
+          <section key={key} aria-label={label} className={`min-w-0 space-y-3 rounded-2xl border border-border p-3 ${color}`}>
+            <h2 className="flex min-h-10 items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm font-semibold">
               <span className="flex items-center gap-2">
                 <Icon size={16} aria-hidden="true" />
                 {label}
               </span>
               <span
-                className="rounded-md bg-card px-2 py-1 text-xs tabular-nums"
+                className="rounded-full bg-muted px-2 py-1 text-xs tabular-nums"
                 title={translate('ops.queue.page')}
               >
                 {list.length}
@@ -145,7 +147,7 @@ export function KitchenTicketsGrid({
             {list.length ? (
               list.map(card)
             ) : (
-              <p className="py-8 text-center text-xs text-muted-foreground">
+              <p className="rounded-xl border border-dashed border-border py-6 text-center text-sm text-muted-foreground">
                 {translate('ops.kitchen.emptyLane')}
               </p>
             )}

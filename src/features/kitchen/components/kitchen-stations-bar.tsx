@@ -26,23 +26,22 @@ export function KitchenStationsBar({
   return (
     <section
       aria-label={translate('ops.kitchen.station')}
-      className="border-y border-border bg-card px-4 py-3"
+      className="space-y-3 rounded-2xl border border-border bg-card p-4 shadow-xs"
     >
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-          <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground mr-1">
+      <div className="space-y-2">
+          <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
             <Filter className="h-3.5 w-3.5" aria-hidden="true" /> {translate('ops.kitchen.station')}
-            :
           </span>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => onSelectStation('')}
             aria-pressed={selectedStationId === ''}
             className={cn(
-              'min-h-11 rounded-md px-3.5 py-2 text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-ring',
+              'min-h-11 rounded-lg border px-3 py-2 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring',
               selectedStationId === ''
-                ? 'bg-primary text-primary-foreground shadow-xs'
-                : 'border border-border bg-card text-foreground hover:bg-muted',
+                ? 'border-primary bg-primary text-primary-foreground'
+                : 'border-border bg-card text-foreground hover:bg-muted',
             )}
           >
             {translate('ops.kitchen.allStations')}
@@ -52,40 +51,41 @@ export function KitchenStationsBar({
               key={s.id}
               type="button"
               onClick={() => onSelectStation(s.id)}
+              aria-label={`${s.name} (${s.code})`}
               aria-pressed={selectedStationId === s.id}
               className={cn(
-                'min-h-11 max-w-full break-words rounded-md px-3.5 py-2 text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-ring',
+                'min-h-11 max-w-full break-words rounded-lg border px-3 py-2 text-left text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring',
                 selectedStationId === s.id
-                  ? 'bg-primary text-primary-foreground shadow-xs'
-                  : 'border border-border bg-card text-foreground hover:bg-muted',
+                  ? 'border-primary bg-primary text-primary-foreground'
+                  : 'border-border bg-card text-foreground hover:bg-muted',
               )}
             >
-              {s.name} ({s.code})
+              {s.name} <span className={cn('ml-1 rounded px-1.5 py-0.5 text-xs', selectedStationId === s.id ? 'bg-white/15' : 'bg-muted text-muted-foreground')}>{s.code}</span>
             </button>
           ))}
         </div>
+      </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <label className="flex shrink-0 items-center gap-2 whitespace-nowrap text-xs font-medium text-foreground cursor-pointer select-none">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-border pt-2">
+          <label className="flex min-h-10 min-w-0 cursor-pointer items-center gap-2 text-sm text-foreground">
             <input
               type="checkbox"
               checked={includeScheduled}
               onChange={(event) => onToggleIncludeScheduled(event.target.checked)}
-              className="rounded border-border text-primary focus:ring-primary"
+              className="size-4 shrink-0 accent-primary"
             />
             {translate('ops.kitchen.showScheduled')}
           </label>
-          <label className="flex shrink-0 items-center gap-2 whitespace-nowrap text-xs font-medium text-foreground cursor-pointer select-none">
+          <label className="flex min-h-10 min-w-0 cursor-pointer items-center gap-2 text-sm text-foreground">
             <input
               type="checkbox"
               checked={includeCompleted}
               onChange={(e) => onToggleIncludeCompleted(e.target.checked)}
-              className="rounded border-border text-primary focus:ring-primary"
+              className="size-4 shrink-0 accent-primary"
             />
             {translate('ops.kitchen.showFinished')}
           </label>
         </div>
-      </div>
     </section>
   )
 }

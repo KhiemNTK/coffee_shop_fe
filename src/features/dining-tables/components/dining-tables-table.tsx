@@ -39,9 +39,9 @@ export function DiningTablesTable({
 
   return (
     <Card className="border border-border/80 overflow-hidden shadow-xs">
-      <div className="w-full max-w-full overflow-x-auto">
-        <table className="w-full text-left text-sm">
-          <thead className="border-b border-border bg-muted/40 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+      <div role="region" aria-label="Danh sách bàn" tabIndex={0} className="w-full max-w-full overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary">
+        <table className="w-full min-w-[38rem] text-left text-sm">
+          <thead className="border-b border-border bg-muted/40 text-xs font-semibold text-muted-foreground">
             <tr>
               <th className="px-4 py-3">Tên bàn</th>
               <th className="px-4 py-3">Trạng thái</th>
@@ -65,7 +65,7 @@ export function DiningTablesTable({
                       </div>
                       <div className="min-w-0 flex-1">
                         <span
-                          className="font-semibold text-foreground break-words line-clamp-1 block text-sm"
+                          className="block break-words text-sm font-semibold text-foreground"
                           title={table.name}
                         >
                           {table.name}
