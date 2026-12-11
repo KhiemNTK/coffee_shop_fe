@@ -114,6 +114,7 @@ test('online offer options, exact price and checkout share one request identity'
     return route.fulfill({ json: envelope(created) })
   })
   await openCheckout(page)
+  await expect(page.getByRole('button', { name: 'Thêm Cake fixture', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Xem lại đơn', exact: true }).click()
   await page.getByRole('button', { name: 'Thêm Cake fixture', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Large', exact: false })).toHaveAttribute(
@@ -180,8 +181,8 @@ test('online offers refresh availability without changing the basket assignment'
     offers.push(route.request().postDataJSON())
     return route.fulfill({ json: envelope({ variant: 'TREATMENT', recommendations: offers.length === 1 ? [{ ...candidate, menuItemId: candidate.id }] : [] }) })
   })
-  await openCheckout(page)
   await page.clock.install()
+  await openCheckout(page)
   await page.getByRole('button', { name: 'Xem lại đơn', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Thêm Cake fixture', exact: true })).toBeVisible()
   await page.clock.runFor(31_000)
@@ -198,8 +199,8 @@ test('a failed background offer hides stale suggestions and stops automatic poll
       ? route.fulfill({ json: envelope({ variant: 'TREATMENT', recommendations: [{ ...candidate, menuItemId: candidate.id }] }) })
       : route.fulfill({ status: 503, json: {} })
   })
-  await openCheckout(page)
   await page.clock.install()
+  await openCheckout(page)
   await page.getByRole('button', { name: 'Xem lại đơn', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Thêm Cake fixture', exact: true })).toBeVisible()
   await page.clock.runFor(31_000)
@@ -234,8 +235,8 @@ test('the control group does not poll a permanently empty offer', async ({ page 
     calls++
     return route.fulfill({ json: envelope({ variant: 'CONTROL', recommendations: [] }) })
   })
-  await openCheckout(page)
   await page.clock.install()
+  await openCheckout(page)
   await page.getByRole('button', { name: 'Xem lại đơn', exact: true }).click()
   await expect.poll(() => calls).toBe(1)
   await page.clock.runFor(91_000)
@@ -317,7 +318,7 @@ test('a rejected order does not automatically retry a failed offer', async ({ pa
   await expect(page.getByRole('status').filter({ hasText: 'Gợi ý tạm thời' })).toBeVisible()
   await page.getByRole('button', { name: 'Gửi đơn mang đi', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText('Rejected fixture')
-  await expect(page.getByRole('button', { name: 'Chỉnh sửa đơn', exact: true })).toBeEnabled()
+  await expect(page.getByRole('button', { name: 'Xem lại đơn', exact: true })).toBeEnabled()
   expect(offers).toBe(1)
 })
 
@@ -361,18 +362,57 @@ test('uncertain response freezes checkout and recovers the identical saved reque
 
 test('final basket quote blocks an out-of-stock order before a write', async ({ page }) => {
   let orders = 0
+  let soldOut = false
   await page.route('**/api/v1/recommendations/online', route => route.fulfill({ json: envelope({ variant: 'CONTROL', recommendations: [] }) }))
   await page.route('**/api/v1/online-orders/requests', route => { orders++; return route.fulfill({ json: envelope(created) }) })
   await openCheckout(page)
   await page.route('**/api/v1/online-orders/quote', route => route.fulfill({ json: envelope({
-    canFulfill: false, reason: 'INVENTORY_INSUFFICIENT_STOCK', subtotal: '35000.10',
-    items: [{ menuItemId: anchor.id, quantity: 1, unitPrice: '35000.10', selectedOptions: [] }],
+    canFulfill: !soldOut, reason: soldOut ? 'INVENTORY_INSUFFICIENT_STOCK' : null, subtotal: '35000.10',
+    items: [{
+      menuItemId: anchor.id, quantity: 1, unitPrice: '35000.10', selectedOptions: [],
+      ...(soldOut ? { maxQuantity: 0 } : {}),
+    }],
   }) }))
   await page.getByRole('button', { name: 'Xem lại đơn', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Gửi đơn mang đi', exact: true })).toBeEnabled()
+  soldOut = true
   await page.getByRole('button', { name: 'Gửi đơn mang đi', exact: true }).click()
-  await expect(page.getByRole('alert')).toContainText('nguyên liệu')
-  await expect(page.getByRole('button', { name: 'Chỉnh sửa đơn', exact: true })).toBeEnabled()
+  const drawer = page.getByRole('dialog')
+  await expect(drawer.getByRole('alert')).toContainText('Giỏ hàng cần cập nhật')
+  await expect(drawer.getByText('Món này tạm hết', { exact: true })).toBeVisible()
+  await expect(drawer.getByRole('button', { name: 'Gửi đơn mang đi', exact: true })).toHaveCount(0)
+  await drawer.getByRole('button', { name: 'Cập nhật giỏ hàng', exact: true }).click()
+  await expect(drawer.getByRole('textbox', { name: 'Tên người nhận' })).toHaveValue('Customer fixture')
+  await expect(drawer.getByRole('textbox', { name: 'Số điện thoại' })).toHaveValue('0901234567')
+  await expect(drawer.getByRole('button', { name: 'Bỏ món này', exact: true })).toBeEnabled()
   expect(orders).toBe(0)
+})
+
+test('a checkout stock conflict offers a basket recheck without exposing inventory messages', async ({ page }) => {
+  let orders = 0
+  await page.route('**/api/v1/recommendations/online', route =>
+    route.fulfill({ json: envelope({ variant: 'CONTROL', recommendations: [] }) }),
+  )
+  await page.route('**/api/v1/online-orders/requests', route => {
+    orders++
+    return orders === 1
+      ? route.fulfill({ status: 409, json: { code: 'INVENTORY_INSUFFICIENT_STOCK', message: 'Internal inventory fixture' } })
+      : route.fulfill({ json: envelope(created) })
+  })
+  await openCheckout(page)
+  await page.getByRole('button', { name: 'Xem lại đơn', exact: true }).click()
+  const drawer = page.getByRole('dialog')
+  const submit = drawer.getByRole('button', { name: 'Gửi đơn mang đi', exact: true })
+  await submit.click()
+  await expect(drawer.getByRole('alert')).toHaveText(/Giỏ hàng cần cập nhật/)
+  await expect(drawer.getByText('Món này tạm hết', { exact: true })).toHaveCount(0)
+  await expect(drawer.getByText('Internal inventory fixture')).toHaveCount(0)
+  await expect(submit).toHaveCount(0)
+  await drawer.getByRole('button', { name: 'Kiểm tra lại giỏ', exact: true }).click()
+  await expect(submit).toBeEnabled()
+  expect(orders).toBe(1)
+  await submit.click()
+  await expect.poll(() => orders).toBe(2)
 })
 
 test('a changed quote updates line prices and needs explicit confirmation before ordering', async ({ page }) => {
@@ -401,15 +441,17 @@ test('basket preview coalesces quantity changes and ignores contact edits', asyn
   await page.route('**/api/v1/online-orders/quote', route => {
     const body = route.request().postDataJSON()
     quotes.push(body)
-    return route.fulfill({ json: envelope({ canFulfill: false, reason: 'INVENTORY_INSUFFICIENT_STOCK', subtotal: '140000.40',
-      items: [{ menuItemId: anchor.id, quantity: body.items[0].quantity, unitPrice: '35000.10', selectedOptions: [] }],
+    const { quantity } = body.items[0]
+    return route.fulfill({ json: envelope({ canFulfill: quantity <= 2, reason: quantity > 2 ? 'INVENTORY_INSUFFICIENT_STOCK' : null, subtotal: quantity === 2 ? '70000.20' : '140000.40',
+      items: [{ menuItemId: anchor.id, quantity, unitPrice: '35000.10', selectedOptions: [],
+        ...(quantity > 2 ? { maxQuantity: 2 } : {}) }],
     }) })
   })
   const increase = page.getByRole('button', { name: /^Tăng số lượng/ })
   await increase.click()
   await increase.click()
   await increase.click()
-  await expect(page.getByText('Giỏ hàng hiện chưa đủ nguyên liệu.', { exact: false })).toBeVisible()
+  await expect(page.getByText('Hiện có thể đặt tối đa 2 phần cho món này', { exact: true })).toBeVisible()
   expect(quotes).toHaveLength(1)
   expect(quotes[0]?.items).toEqual([{ menuItemId: anchor.id, quantity: 4 }])
   await page.getByRole('textbox', { name: 'Tên người nhận' }).fill('Updated recipient')
@@ -420,6 +462,10 @@ test('basket preview coalesces quantity changes and ignores contact edits', asyn
   expect(JSON.stringify(quotes)).not.toContain('Updated recipient')
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   await page.screenshot({ path: info.outputPath('basket-stock-preview.png') })
+  await expect(page.getByRole('button', { name: 'Xem lại đơn', exact: true })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Giảm còn 2 phần', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Xem lại đơn', exact: true })).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'Tên người nhận' })).toHaveValue('Updated recipient')
 })
 
 test('an older basket preview cannot overwrite the current stock result', async ({ page }) => {
@@ -439,7 +485,7 @@ test('an older basket preview cannot overwrite the current stock result', async 
   await increase.click()
   await expect.poll(() => Boolean(release)).toBe(true)
   await increase.click()
-  const unavailable = page.getByText('Giỏ hàng hiện chưa đủ nguyên liệu.', { exact: false })
+  const unavailable = page.getByText('Giỏ hàng cần cập nhật', { exact: true })
   await expect(unavailable).toBeVisible()
   release!()
   await expect.poll(() => released).toBe(true)

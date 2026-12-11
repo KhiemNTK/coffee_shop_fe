@@ -453,6 +453,7 @@ export function MenuPage({ catalogOnly = false }: { catalogOnly?: boolean }) {
       {isCartOpen && (
         <CartCheckoutDrawer
           cart={cartItems}
+          showCartRecommendations
           onClose={() => setIsCartOpen(false)}
           onUpdateQuantity={updateQuantity}
           onRemoveItem={removeItem}

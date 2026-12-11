@@ -1,11 +1,11 @@
 import { formatPrice } from '@/shared/lib/format'
 import { useTranslation } from 'react-i18next'
 import { Sparkles, Plus } from 'lucide-react'
-import { type MenuItem } from '../../menu/menu.api'
+import type { RecommendationItem } from '../../recommendations/recommendations.api'
 
 interface PosRecommendationsStripProps {
-  recommendations?: MenuItem[]
-  onSelectItem: (item: MenuItem) => void
+  recommendations?: RecommendationItem[]
+  onSelectItem: (item: RecommendationItem) => void
   disabled?: boolean
 }
 
@@ -37,6 +37,11 @@ export function PosRecommendationsStrip({
               <span className="block break-words font-semibold text-foreground" title={item.name}>
                 {item.name}
               </span>
+              {item.reason?.type === 'CO_PURCHASE' && (
+                <span className="block break-words text-muted-foreground">
+                  {translate('recommendation.reason.coPurchase', { item: item.reason.itemName })}
+                </span>
+              )}
               <span className="font-bold text-primary text-[11px] tabular-nums">
                 {formatPrice(item.price)}
               </span>

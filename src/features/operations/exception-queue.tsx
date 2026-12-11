@@ -2,14 +2,26 @@ import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useOutletContext, useSearchParams } from 'react-router-dom'
-import { CheckCircle2, RefreshCw, ExternalLink, Eye } from 'lucide-react'
+import {
+  ArrowRight,
+  Banknote,
+  CheckCircle2,
+  ChefHat,
+  Clock,
+  CreditCard,
+  ExternalLink,
+  Printer,
+  RefreshCw,
+  Repeat2,
+  TriangleAlert,
+  MessageSquare,
+} from 'lucide-react'
 import { z } from 'zod'
 import {
   operationsApi,
   ManagementExceptionKindSchema,
   type ManagementExceptionsSummary,
   type ManagementExceptionItem,
-  type ManagementExceptionKind,
 } from './operations.api'
 import type { Session } from '../auth/session'
 import { closeIncident, resolveFeedback } from '../reconciliation/reconciliation.api'
@@ -27,21 +39,36 @@ import {
   TabsList,
   TabsTrigger,
   TabsContent,
-  AdminTable,
   ApiErrorAlert,
+  cn,
 } from '@/shared/ui'
 import { Pagination } from '@/shared/ui/pagination'
 
-const exceptionKinds: { id: ManagementExceptionKind; label: string }[] = [
-  { id: 'PAYMENT', label: 'Đối soát Cổng TT' },
-  { id: 'CASH_EXPENSE', label: 'Chi quỹ tiền mặt' },
-  { id: 'CASH_HANDOVER', label: 'Bàn giao ca' },
-  { id: 'FEEDBACK', label: 'Khiếu nại khách' },
-  { id: 'KITCHEN_OVERDUE', label: 'Phiếu bếp trễ' },
-  { id: 'ONLINE_PICKUP_LATE', label: 'Đơn quá giờ hẹn' },
-  { id: 'OUTBOX_DEAD_LETTER', label: 'Event lỗi' },
-  { id: 'PRINT_REVIEW', label: 'Phiếu in cần kiểm tra' },
-]
+const exceptionKinds = [
+  { id: 'PAYMENT', label: 'Đối soát Cổng TT', icon: CreditCard },
+  { id: 'CASH_EXPENSE', label: 'Chi quỹ tiền mặt', icon: Banknote },
+  { id: 'CASH_HANDOVER', label: 'Bàn giao ca', icon: Repeat2 },
+  { id: 'FEEDBACK', label: 'Khiếu nại khách', icon: MessageSquare },
+  { id: 'KITCHEN_OVERDUE', label: 'Phiếu bếp trễ', icon: ChefHat },
+  { id: 'ONLINE_PICKUP_LATE', label: 'Đơn quá giờ hẹn', icon: Clock },
+  { id: 'OUTBOX_DEAD_LETTER', label: 'Event lỗi', icon: TriangleAlert },
+  { id: 'PRINT_REVIEW', label: 'Phiếu in cần kiểm tra', icon: Printer },
+] as const
+
+const readablePaymentTitles: Partial<Record<string, string>> = {
+  'VNPay IPN amount does not match the payment attempt': 'Số tiền VNPAY báo về không khớp với số tiền yêu cầu',
+  'VNPay payment succeeded after invoice state changed': 'VNPAY báo thanh toán thành công sau khi hóa đơn đã đổi trạng thái',
+  'VNPay notification conflicts with confirmed payment': 'Thông báo VNPAY mâu thuẫn với giao dịch đã xác nhận',
+  'Payment attempt could not be reconciled automatically': 'Giao dịch cần được đối soát thủ công',
+}
+
+const statusLabels: Partial<Record<string, string>> = {
+  PENDING: 'Chờ xử lý',
+  OPEN: 'Cần xử lý',
+  DEAD_LETTER: 'Cần phục hồi',
+}
+
+const queueColumns = '@min-[56rem]:grid-cols-[minmax(0,2.5fr)_minmax(7.5rem,1fr)_minmax(8rem,1fr)_minmax(9rem,1fr)_6.25rem]'
 
 function itemTitle(item: ManagementExceptionItem) {
   return (
@@ -164,8 +191,8 @@ export function ManagementExceptionsTab({ summary }: { summary?: ManagementExcep
     }
   }
   return (
-    <section className="space-y-4" aria-label="Hàng đợi ngoại lệ">
-      {queuedMessage && <p role="status">{queuedMessage}</p>}
+    <section className="@container min-w-0 space-y-4" aria-label="Hàng đợi ngoại lệ">
+      {queuedMessage && <p role="status" className="rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm">{queuedMessage}</p>}
       <Tabs
         value={kind}
         onValueChange={(value) => {
@@ -175,46 +202,58 @@ export function ManagementExceptionsTab({ summary }: { summary?: ManagementExcep
           }
         }}
       >
-        <TabsList aria-label="Loại ngoại lệ" className="admin-tabs gap-1">
-          {exceptionKinds.map((entry) => (
-            <TabsTrigger
-              key={entry.id}
-              value={entry.id}
-              disabled={action.isPending}
-              className="min-h-11 gap-2"
-            >
-              {entry.label}
-              <Badge variant={kind === entry.id ? 'outline' : 'secondary'}>
-                {summary ? summary.counts[entry.id] : '—'}
-              </Badge>
-            </TabsTrigger>
-          ))}
+        <TabsList aria-label="Loại ngoại lệ" className="grid w-full items-stretch gap-1 rounded-xl border border-border bg-muted/45 p-1.5 @min-[17rem]:grid-cols-2 @min-[56rem]:grid-cols-4">
+          {exceptionKinds.map(({ id, label, icon: Icon }) => {
+            const count = summary?.counts[id]
+            return (
+              <TabsTrigger
+                key={id}
+                value={id}
+                disabled={action.isPending}
+                className="min-h-11 min-w-0 justify-start gap-2 whitespace-normal px-2.5 text-left leading-tight @min-[40rem]:px-3"
+              >
+                <Icon className="size-4 shrink-0" aria-hidden="true" />
+                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{label}</span>
+                <Badge
+                  variant={count ? 'warning' : 'secondary'}
+                  className="shrink-0 px-1.5 tabular-nums"
+                >
+                  {count ?? '—'}
+                </Badge>
+              </TabsTrigger>
+            )
+          })}
         </TabsList>
-        <TabsContent value={kind} className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm text-muted-foreground">
-              {query.isSuccess
-                ? query.data.totalItems +
-                  ' việc · ' +
-                  formatStoreDateTime(new Date(query.dataUpdatedAt).toISOString())
-                : 'Chưa có dữ liệu xác nhận'}
-            </p>
+        <TabsContent value={kind} className="rounded-xl border border-border bg-card shadow-xs">
+          <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-4 sm:px-5">
+            <div>
+              <h2 className="text-base font-semibold">Danh sách cần xử lý</h2>
+              {query.isSuccess && (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  <span className="font-medium tabular-nums">{query.data.totalItems} việc</span>
+                  {' · Cập nhật '}
+                  <time dateTime={new Date(query.dataUpdatedAt).toISOString()} className="tabular-nums">
+                    {formatStoreDateTime(new Date(query.dataUpdatedAt).toISOString())}
+                  </time>
+                </p>
+              )}
+            </div>
             <Button
               variant="outline"
-              size="icon"
+              size="sm"
               aria-label="Làm mới danh sách"
-              title="Làm mới danh sách"
               disabled={query.isFetching || action.isPending || retryWait > 0}
               onClick={() => {
                 action.reset()
                 void query.refetch()
               }}
             >
-              <RefreshCw className="h-4 w-4" aria-hidden="true" />
+              <RefreshCw className={cn('size-4', query.isFetching && 'animate-spin motion-reduce:animate-none')} aria-hidden="true" />
+              Làm mới danh sách
             </Button>
-          </div>
+          </header>
           {query.isError ? (
-            <div className="space-y-2">
+            <div className="space-y-3 p-4 sm:p-5">
               <ApiErrorAlert error={query.error} />
               <Button variant="outline" disabled={query.isFetching || retryWait > 0} onClick={() => void query.refetch()}>
                 <RefreshCw className="h-4 w-4" aria-hidden="true" />
@@ -222,28 +261,29 @@ export function ManagementExceptionsTab({ summary }: { summary?: ManagementExcep
               </Button>
             </div>
           ) : query.isPending ? (
-            <p role="status">Đang tải danh sách ngoại lệ quản trị...</p>
+            <p role="status" className="p-6 text-center text-sm text-muted-foreground">Đang tải danh sách ngoại lệ quản trị...</p>
           ) : query.data.list.length === 0 && query.data.totalItems > 0 ? (
-            <p className="py-6 text-sm">Không có ngoại lệ trên trang này.</p>
+            <p className="p-6 text-center text-sm text-muted-foreground">Không có ngoại lệ trên trang này.</p>
           ) : query.data.list.length === 0 ? (
-            <div className="flex items-center gap-2 py-8">
-              <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
-              Không có ngoại lệ tồn đọng
+            <div className="grid justify-items-center gap-3 p-8 text-center">
+              <span className="grid size-11 place-items-center rounded-full bg-primary/10 text-primary">
+                <CheckCircle2 className="size-5" aria-hidden="true" />
+              </span>
+              <p className="text-sm font-medium">Không có ngoại lệ tồn đọng</p>
             </div>
           ) : (
-            <AdminTable label="Hàng đợi ngoại lệ quản trị">
-              <thead>
-                <tr>
-                  <th>Vấn đề / Sự cố</th>
-                  <th>Danh mục</th>
-                  <th>Trạng thái</th>
-                  <th>Thông tin liên quan</th>
-                  <th>Mốc thời gian</th>
-                  <th className="text-right">Thao tác</th>
-                </tr>
-              </thead>
-              <tbody>
+            <>
+              <div aria-hidden="true" className={cn('hidden gap-4 border-b border-border bg-muted/45 px-4 py-3 text-xs font-semibold text-muted-foreground sm:px-5 @min-[56rem]:grid', queueColumns)}>
+                <span>Vấn đề / Sự cố</span>
+                <span>Trạng thái</span>
+                <span>Mã tham chiếu</span>
+                <span>Mốc thời gian</span>
+                <span className="text-right">Thao tác</span>
+              </div>
+              <ul role="list" aria-label="Hàng đợi ngoại lệ quản trị" className="divide-y divide-border">
                 {query.data.list.map((item) => {
+                  const originalTitle = itemTitle(item)
+                  const title = kind === 'PAYMENT' ? readablePaymentTitles[originalTitle] ?? originalTitle : originalTitle
                   const date =
                     item.updatedAt ||
                     item.occurredAt ||
@@ -252,82 +292,85 @@ export function ManagementExceptionsTab({ summary }: { summary?: ManagementExcep
                     item.createdAt ||
                     item.detectedAt
                   return (
-                    <tr key={item.id} className="align-top">
-                      <td className="max-w-80">
-                        <p className="break-words font-semibold">{itemTitle(item)}</p>
-                        {item.description && item.description !== itemTitle(item) && (
+                    <li key={item.id} className={cn('grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 px-4 py-3.5 transition-colors hover:bg-muted/25 sm:px-5 @min-[56rem]:items-center @min-[56rem]:gap-x-4', queueColumns)}>
+                      <div className="col-span-full min-w-0 @min-[35rem]:col-span-1">
+                        <p className="text-sm font-semibold leading-snug [overflow-wrap:anywhere]">{title}</p>
+                        {item.description && item.description !== originalTitle && (
                           <p
-                            className="mt-1 line-clamp-2 break-words text-xs text-muted-foreground"
+                            className="mt-1 line-clamp-2 text-xs text-muted-foreground [overflow-wrap:anywhere]"
                             title={item.description}
                           >
                             {item.description}
                           </p>
                         )}
-                        {item.amount !== undefined && <p>{formatVnd(item.amount)}</p>}
-                      </td>
-                      <td>
-                        <Badge variant="secondary">
-                          {exceptionKinds.find((entry) => entry.id === kind)?.label}
-                        </Badge>
-                      </td>
-                      <td>
+                        {item.amount !== undefined && (
+                          <p className="mt-1 text-sm font-medium tabular-nums">{formatVnd(item.amount)}</p>
+                        )}
+                      </div>
+                      <div className="col-span-full min-w-0 @min-[35rem]:col-span-1 @min-[35rem]:justify-self-end @min-[56rem]:justify-self-start">
                         <Badge
-                          variant={item.status === 'PENDING' ? 'warning' : 'outline'}
+                          variant={item.rating ? 'outline' : 'warning'}
+                          className="max-w-full whitespace-normal text-left [overflow-wrap:anywhere]"
                           title={item.status}
                         >
-                          {item.status === 'PENDING'
-                            ? 'Chờ xử lý'
-                            : item.status === 'REQUIRES_REVIEW'
-                              ? t('printing.review')
-                              : item.status || (item.rating ? item.rating + ' sao' : '—')}
+                          {item.status === 'REQUIRES_REVIEW'
+                            ? t('printing.review')
+                            : item.status
+                              ? statusLabels[item.status] ?? item.status
+                              : item.rating ? item.rating + ' sao' : 'Cần xử lý'}
                         </Badge>
-                      </td>
-                      <td className="max-w-56 text-xs text-muted-foreground">
+                      </div>
+                      <div className="min-w-0 text-xs text-muted-foreground">
                         <span className="break-all font-mono" title={item.id}>
+                          <span className="sr-only">Mã sự cố </span>
                           #{item.id.slice(-8).toUpperCase()}
                         </span>
                         {item.paymentAttemptId && (
                           <p className="mt-1 break-all" title={item.paymentAttemptId}>
-                            Payment: {item.paymentAttemptId.slice(-8)}
+                            Giao dịch {item.paymentAttemptId.slice(-8)}
                           </p>
                         )}
-                      </td>
-                      <td className="text-xs text-muted-foreground">
-                        {date ? formatStoreDateTime(date) : '—'}
-                      </td>
-                      <td className="text-right">
+                      </div>
+                      <div className="col-start-1 text-xs tabular-nums text-muted-foreground @min-[56rem]:col-start-auto">
+                        {date ? <time dateTime={date}>{formatStoreDateTime(date)}</time> : '—'}
+                      </div>
+                      <div className="col-start-2 row-span-2 row-start-3 self-center justify-self-end @min-[35rem]:row-start-2 @min-[56rem]:col-start-auto @min-[56rem]:row-span-1 @min-[56rem]:row-start-auto">
                         <Button
                           variant="outline"
+                          size="sm"
                           disabled={action.isPending}
                           onClick={() => {
                             update({ exception: item.id })
                             action.reset()
                           }}
                         >
-                          <Eye className="h-4 w-4" aria-hidden="true" />
                           Chi tiết
+                          <ArrowRight className="size-4" aria-hidden="true" />
                         </Button>
-                      </td>
-                    </tr>
+                      </div>
+                    </li>
                   )
                 })}
-              </tbody>
-            </AdminTable>
+              </ul>
+            </>
           )}
-          {query.isSuccess && (
-            <Pagination
-              page={page}
-              totalPages={query.data.totalPages}
-              onPage={(value) => {
-                update({ page: String(value), exception: null })
-                action.reset()
-              }}
-              disabled={query.isFetching || action.isPending}
-            />
+          {query.isSuccess && (page > 1 || query.data.totalPages > 1) && (
+            <div className="border-t border-border px-4 sm:px-5">
+              <Pagination
+                page={page}
+                totalPages={query.data.totalPages}
+                onPage={(value) => {
+                  update({ page: String(value), exception: null })
+                  action.reset()
+                }}
+                disabled={query.isFetching || action.isPending}
+              />
+            </div>
           )}
           {query.isSuccess && page > Math.max(1, query.data.totalPages) && (
             <Button
               variant="outline"
+              className="m-4"
               disabled={action.isPending || query.isFetching}
               onClick={() => update({ page: null, exception: null })}
             >
@@ -335,7 +378,7 @@ export function ManagementExceptionsTab({ summary }: { summary?: ManagementExcep
             </Button>
           )}
           {selectedId && query.isSuccess && !selected && (
-            <p role="status">
+            <p role="status" className="px-4 pb-4 text-sm">
               Ngoại lệ không còn trong trang hiện tại.
               <Button variant="ghost" onClick={close}>
                 Đóng chi tiết
@@ -343,18 +386,20 @@ export function ManagementExceptionsTab({ summary }: { summary?: ManagementExcep
             </p>
           )}
           {selected && (
-            <Dialog open onClose={close} label="Chi tiết ngoại lệ">
-              <div className="space-y-4 p-5">
-                <h2 className="pr-8 text-lg font-semibold">Chi tiết ngoại lệ</h2>
-                <p className="break-words">{itemTitle(selected)}</p>
+            <Dialog open onClose={close} label="Chi tiết ngoại lệ" maxWidth="lg" className="rounded-xl p-4 sm:p-6">
+              <div className="space-y-4">
+                <header className="space-y-2 border-b border-border pb-4 pr-8">
+                  <h2 className="text-lg font-bold">Chi tiết ngoại lệ</h2>
+                  <p className="text-sm [overflow-wrap:anywhere]">{itemTitle(selected)}</p>
+                </header>
                 {selected.description && selected.description !== itemTitle(selected) && (
-                  <pre className="whitespace-pre-wrap break-words border-l-2 border-border p-3 text-xs">
+                  <pre className="whitespace-pre-wrap rounded-lg bg-muted/45 p-3 text-xs [overflow-wrap:anywhere]">
                     {selected.description}
                   </pre>
                 )}
-                <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-2 text-sm">
+                <dl className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-x-4 gap-y-2 rounded-lg border border-border bg-muted/30 p-3 text-sm [&>dt]:font-medium [&>dt]:text-muted-foreground">
                   <dt>Mã phiếu</dt>
-                  <dd className="break-all">{selected.id}</dd>
+                  <dd className="select-all break-all font-mono text-xs">{selected.id}</dd>
                   {selected.amount !== undefined && (
                     <>
                       <dt>Số tiền</dt>
@@ -375,8 +420,8 @@ export function ManagementExceptionsTab({ summary }: { summary?: ManagementExcep
                   )}
                   {selected.paymentAttemptId && (
                     <>
-                      <dt>Payment attempt</dt>
-                      <dd className="break-all">{selected.paymentAttemptId}</dd>
+                      <dt>Mã giao dịch thanh toán</dt>
+                      <dd className="select-all break-all font-mono text-xs">{selected.paymentAttemptId}</dd>
                     </>
                   )}
                   {selected.paymentRefundId && (
@@ -477,7 +522,7 @@ export function ManagementExceptionsTab({ summary }: { summary?: ManagementExcep
                       onClick={() => action.mutate({ command: 'RECONCILE' })}
                     >
                       <RefreshCw className="h-4 w-4" aria-hidden="true" />
-                      Đối soát lại payment
+                      Đối soát lại giao dịch
                     </Button>
                   )}
                 {((kind === 'PAYMENT' && can('/payment-reconciliation_manage')) ||

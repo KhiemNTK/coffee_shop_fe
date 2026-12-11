@@ -238,6 +238,7 @@ export function TakeawayMenuView({
       {isCartOpen && (
         <CartCheckoutDrawer
           cart={cart}
+          showCartRecommendations
           onClose={() => setIsCartOpen(false)}
           onUpdateQuantity={updateQuantity}
           onRemoveItem={removeCartItem}
