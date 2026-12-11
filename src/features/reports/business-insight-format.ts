@@ -18,18 +18,30 @@ export function insightMetricLabel(metric: { key: string; label: string }): stri
 }
 export const insightMetricValue = (value: string, unit: 'VND' | 'COUNT') => unit === 'VND' ? formatVnd(value) : countFormats[currentLanguage()].format(BigInt(value))
 
+export const hasGeminiFindings = (job: BusinessInsight) =>
+  job.analysis?.findings.some(finding => finding.kind === 'HYPOTHESIS') ?? false
+
+export const hasNoPaidInvoices = (job: BusinessInsight) =>
+  job.snapshot?.metrics.some(metric => metric.key === 'paidInvoiceCount' && /^0+$/.test(metric.value)) ?? false
+
 export function formatBusinessInsightText(job: BusinessInsight) {
   if (job.status !== 'COMPLETED' || !job.snapshot || !job.analysis) throw new Error('Insight is not complete')
   const snapshot = job.snapshot
   const metrics = new Map(snapshot.metrics.map(metric => [metric.key, metric]))
-  return [
+  const header = [
     i18n.t('insights.copyTitle'),
     i18n.t('insights.period', { from: insightTime(job.period.from), to: insightTime(job.period.to) }),
     i18n.t('insights.snapshotAt', { time: insightTime(snapshot.asOf) }),
     i18n.t('insights.comparisonPeriod', { from: insightTime(snapshot.comparisonPeriod.from), to: insightTime(snapshot.comparisonPeriod.to) }),
-    i18n.t('insights.copyModel', { model: job.model, version: job.promptVersion }),
+    i18n.t(hasGeminiFindings(job) ? 'insights.sourceGemini' : 'insights.sourceSystem'),
+    ...(hasGeminiFindings(job) ? [i18n.t('insights.copyModel', { model: job.model, version: job.promptVersion })] : []),
     i18n.t('insights.notice'),
     i18n.t('insights.accountingBasis'),
+  ]
+  if (hasNoPaidInvoices(job)) return [...header, '', i18n.t('insights.noPaidInvoices')].join('\n')
+
+  return [
+    ...header,
     i18n.t('insights.breakdownNotice'),
     ...(currentLanguage() === 'en' ? [i18n.t('insights.originalLanguage')] : []),
     '', job.analysis.summary, '',

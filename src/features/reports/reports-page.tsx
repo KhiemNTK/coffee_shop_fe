@@ -1,5 +1,5 @@
 import { formatDateTime } from '@/shared/lib/format'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useIsFetching, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useOutletContext } from 'react-router-dom'
@@ -39,12 +39,33 @@ import { FeedbackReport } from './components/feedback-report'
 import { BusinessInsightsTab } from './components/business-insights-tab'
 import { businessInsightKeys } from './business-insights.api'
 
-function getPresetDates(preset: 'today' | '7days' | '30days' | 'month') {
+type ReportPreset = 'today' | 'yesterday' | '7days' | '30days' | 'month'
+
+const reportPresets = [
+  { value: 'today', label: 'finance.today' },
+  { value: '7days', label: 'finance.last7Days' },
+  { value: '30days', label: 'finance.last30Days' },
+  { value: 'month', label: 'finance.thisMonth' },
+] as const
+
+const reportSections = [
+  { value: 'overview', label: 'finance.overview', icon: TrendingUp },
+  { value: 'kitchen', label: 'finance.kitchen', icon: ChefHat },
+  { value: 'daily-close', label: 'finance.dailyClose', icon: CalendarCheck },
+  { value: 'online', label: 'finance.online', icon: TrendingUp },
+  { value: 'feedback', label: 'finance.feedback', icon: Star },
+  { value: 'insights', label: 'finance.insights', icon: Sparkles },
+] as const
+
+function getPresetDates(preset: ReportPreset) {
   const now = new Date()
   const to = now.toISOString()
 
-  if (preset === 'today') {
+  if (preset === 'today' || preset === 'yesterday') {
     const start = new Date(getTodayDateString() + 'T00:00:00+07:00')
+    if (preset === 'yesterday') {
+      return { from: new Date(start.getTime() - 86_400_000).toISOString(), to: start.toISOString() }
+    }
     return { from: start.toISOString(), to }
   }
   if (preset === '7days') {
@@ -67,7 +88,7 @@ function getTodayDateString() {
 }
 
 export default function ReportsPage() {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const { employee, access } = useOutletContext<Session>()
   const queryClient = useQueryClient()
   const refreshingInsights = useIsFetching({ queryKey: businessInsightKeys.all(employee.id) }) > 0
@@ -77,23 +98,10 @@ export default function ReportsPage() {
   const canClose = access.has('/reports_close')
 
   // Date filters
-  const [preset, setPreset] = useState<'today' | '7days' | '30days' | 'month'>('today')
+  const [preset, setPreset] = useState<ReportPreset>('today')
   const [dateRange, setDateRange] = useState(() => getPresetDates('today'))
   const [granularity, setGranularity] = useState<'day' | 'hour'>('day')
-  const [activeTab, setActiveTab] = useState<
-    'overview' | 'kitchen' | 'daily-close' | 'online' | 'feedback' | 'insights'
-  >('overview')
-  const reportTabs = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    const list = reportTabs.current
-    const selected = list?.querySelector<HTMLElement>('[aria-selected="true"]')
-    if (!list || !selected) return
-    // Keep translated tabs visible without scrolling the report vertically.
-    const bounds = list.getBoundingClientRect()
-    const tabBounds = selected.getBoundingClientRect()
-    if (tabBounds.left < bounds.left) list.scrollLeft += tabBounds.left - bounds.left
-    else if (tabBounds.right > bounds.right) list.scrollLeft += tabBounds.right - bounds.right
-  }, [activeTab, i18n.resolvedLanguage])
+  const [activeTab, setActiveTab] = useState<(typeof reportSections)[number]['value']>('overview')
   const [isExporting, setIsExporting] = useState(false)
   const [exportError, setExportError] = useState<string | null>(null)
 
@@ -101,7 +109,7 @@ export default function ReportsPage() {
   const [selectedCloseDate, setSelectedCloseDate] = useState<string>(getTodayDateString)
   const [confirmCloseModalOpen, setConfirmCloseModalOpen] = useState(false)
 
-  function handleSelectPreset(p: 'today' | '7days' | '30days' | 'month') {
+  function handleSelectPreset(p: ReportPreset) {
     setPreset(p)
     setDateRange(getPresetDates(p))
   }
@@ -188,6 +196,13 @@ export default function ReportsPage() {
     else setDateRange(getPresetDates(preset))
   }
 
+  function advanceFeedbackPeriod() {
+    const next = getPresetDates(preset)
+    if (next.from === dateRange.from && next.to === dateRange.to) return false
+    setDateRange(next)
+    return true
+  }
+
   const refreshing =
     activeTab === 'overview'
       ? dashboardQuery.isFetching
@@ -224,110 +239,76 @@ export default function ReportsPage() {
   }
 
   return (
-    <div className="admin-page space-y-5">
-      {/* Top Header */}
-      <OperationsHeader
-        title={t('finance.title')}
-        meta={t('finance.meta')}
-        actions={
-          <>
-            {/* Quick preset buttons */}
-            <div className="flex items-center rounded-lg border border-border bg-card p-1 text-xs">
-              <button
-                type="button"
-                aria-pressed={preset === 'today'}
-                onClick={() => handleSelectPreset('today')}
-                className={cn(
-                  'min-h-10 rounded-md px-2.5 py-1 font-medium transition-colors',
-                  preset === 'today'
-                    ? 'bg-primary text-primary-foreground shadow-xs'
-                    : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                {t('finance.today')}
-              </button>
-              <button
-                type="button"
-                aria-pressed={preset === '7days'}
-                onClick={() => handleSelectPreset('7days')}
-                className={cn(
-                  'min-h-10 rounded-md px-2.5 py-1 font-medium transition-colors',
-                  preset === '7days'
-                    ? 'bg-primary text-primary-foreground shadow-xs'
-                    : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                {t('finance.last7Days')}
-              </button>
-              <button
-                type="button"
-                aria-pressed={preset === '30days'}
-                onClick={() => handleSelectPreset('30days')}
-                className={cn(
-                  'min-h-10 rounded-md px-2.5 py-1 font-medium transition-colors',
-                  preset === '30days'
-                    ? 'bg-primary text-primary-foreground shadow-xs'
-                    : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                {t('finance.last30Days')}
-              </button>
-              <button
-                type="button"
-                aria-pressed={preset === 'month'}
-                onClick={() => handleSelectPreset('month')}
-                className={cn(
-                  'min-h-10 rounded-md px-2.5 py-1 font-medium transition-colors',
-                  preset === 'month'
-                    ? 'bg-primary text-primary-foreground shadow-xs'
-                    : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                {t('finance.thisMonth')}
-              </button>
-            </div>
+    <div className="admin-page @container min-w-0 space-y-5 pb-6">
+      <section className="space-y-4 rounded-xl border border-border bg-card p-4 shadow-xs sm:p-5">
+        <OperationsHeader
+          title={t('finance.title')}
+          meta={t('finance.meta')}
+          actions={
+            <>
+              <div className="grid w-full grid-cols-2 gap-1 rounded-lg border border-border bg-muted/35 p-1 text-xs @min-[24rem]:w-auto @min-[24rem]:grid-cols-4">
+                {reportPresets.map(({ value, label }) => (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={preset === value}
+                    onClick={() => handleSelectPreset(value)}
+                    className={cn(
+                      'min-h-10 rounded-md px-3 py-1 font-medium transition-colors focus-visible:outline-2 focus-visible:outline-primary',
+                      preset === value
+                        ? 'bg-primary text-primary-foreground shadow-xs'
+                        : 'text-muted-foreground hover:bg-card hover:text-foreground',
+                    )}
+                  >
+                    {t(label)}
+                  </button>
+                ))}
+              </div>
 
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={refreshReport}
-              disabled={refreshing}
-              className="min-h-10 gap-1.5"
-              title={t('finance.refreshData')}
-              aria-label={t('finance.refreshData')}
-            >
-              <RefreshCw className={cn('h-4 w-4', refreshing && 'animate-spin')} />
-              <span className="hidden sm:inline">{t('finance.refresh')}</span>
-            </Button>
+              {activeTab !== 'feedback' && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={refreshReport}
+                  disabled={refreshing}
+                  className="min-h-10 gap-1.5"
+                  title={t('finance.refreshData')}
+                  aria-label={t('finance.refreshData')}
+                >
+                  <RefreshCw className={cn('h-4 w-4', refreshing && 'animate-spin')} />
+                  <span className="hidden sm:inline">{t('finance.refresh')}</span>
+                </Button>
+              )}
 
-            {canExport && activeTab !== 'insights' && (
-              <Button
-                size="sm"
-                onClick={() => void handleExportExcel()}
-                disabled={isExporting}
-                className="min-h-10 gap-1.5"
-                title={t('finance.export')}
-              >
-                {isExporting ? (
-                  <RefreshCw className="h-4 w-4 animate-spin" />
-                ) : (
-                  <FileSpreadsheet className="h-4 w-4" />
-                )}
-                {t(isExporting ? 'finance.exporting' : 'finance.export')}
-              </Button>
-            )}
-          </>
-        }
-      />
+              {canExport && activeTab !== 'insights' && (
+                <Button
+                  size="sm"
+                  onClick={() => void handleExportExcel()}
+                  disabled={isExporting}
+                  className="min-h-10 gap-1.5"
+                  title={t('finance.export')}
+                >
+                  {isExporting ? (
+                    <RefreshCw className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <FileSpreadsheet className="h-4 w-4" />
+                  )}
+                  {t(isExporting ? 'finance.exporting' : 'finance.export')}
+                </Button>
+              )}
+            </>
+          }
+        />
 
-      {activeTab !== 'daily-close' && (
-        <p className="text-xs text-muted-foreground">
-          {t('finance.reportWindow', {
-            from: formatDateTime(dateRange.from),
-            to: formatDateTime(dateRange.to),
-          })}
-        </p>
-      )}
+        {activeTab !== 'daily-close' && activeTab !== 'insights' && (
+          <p className="border-t border-border pt-3 text-xs tabular-nums text-muted-foreground">
+            {t('finance.reportWindow', {
+              from: formatDateTime(dateRange.from),
+              to: formatDateTime(dateRange.to),
+            })}
+          </p>
+        )}
+      </section>
 
       {exportError && (
         <div
@@ -340,31 +321,13 @@ export default function ReportsPage() {
 
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={(val) => setActiveTab(val as typeof activeTab)}>
-        <TabsList ref={reportTabs} className="admin-tabs reports-tabs mb-4">
-          <TabsTrigger value="overview" className="gap-2">
-            <TrendingUp className="h-4 w-4" />
-            {t('finance.overview')}
-          </TabsTrigger>
-          <TabsTrigger value="kitchen" className="gap-2">
-            <ChefHat className="h-4 w-4" />
-            {t('finance.kitchen')}
-          </TabsTrigger>
-          <TabsTrigger value="daily-close" className="gap-2">
-            <CalendarCheck className="h-4 w-4" />
-            {t('finance.dailyClose')}
-          </TabsTrigger>
-          <TabsTrigger value="online" className="gap-2">
-            <TrendingUp className="h-4 w-4" />
-            {t('finance.online')}
-          </TabsTrigger>
-          <TabsTrigger value="feedback" className="gap-2">
-            <Star className="h-4 w-4" />
-            {t('finance.feedback')}
-          </TabsTrigger>
-          <TabsTrigger value="insights" className="gap-2 whitespace-normal">
-            <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
-            {t('finance.insights')}
-          </TabsTrigger>
+        <TabsList className="mb-4 grid w-full grid-cols-2 items-stretch gap-1 rounded-xl border border-border bg-muted/40 p-1.5 @min-[36rem]:grid-cols-3 @min-[78rem]:grid-cols-6">
+          {reportSections.map(({ value, label, icon: Icon }) => (
+            <TabsTrigger key={value} value={value} className="min-h-11 min-w-0 justify-start gap-2 whitespace-normal px-2.5 text-left leading-tight @min-[78rem]:justify-center">
+              <Icon className="size-4 shrink-0" aria-hidden="true" />
+              <span className="min-w-0 [overflow-wrap:anywhere]">{t(label)}</span>
+            </TabsTrigger>
+          ))}
         </TabsList>
         <BusinessInsightsTab
           key={employee.id}
@@ -374,12 +337,14 @@ export default function ReportsPage() {
           active={activeTab === 'insights'}
           canRead={access.has('/reports_read')}
           canGenerate={access.has('/reports_insights_generate')}
+          onSelectYesterday={() => handleSelectPreset('yesterday')}
         />
         <TabsContent value="feedback">
           <FeedbackReport
-            key={`${dateRange.from}:${dateRange.to}`}
+            key={`${employee.id}:${preset}`}
             from={dateRange.from}
             to={dateRange.to}
+            onAdvancePeriod={advanceFeedbackPeriod}
           />
         </TabsContent>
 

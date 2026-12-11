@@ -571,6 +571,8 @@ test('station and inventory taxonomy forms post the actual backend fields', asyn
 })
 
 test('feedback history paginates independently and shows the summary', async ({ page }, info) => {
+  const initialTime = new Date('2026-12-11T08:00:00.000Z')
+  await page.clock.setFixedTime(initialTime)
   await staff(page, ['/reports_read'])
   await page.route('**/api/v1/reports/**', (route) =>
     route.fulfill({ status: 503, json: { message: 'Unavailable' } }),
@@ -613,6 +615,18 @@ test('feedback history paginates independently and shows the summary', async ({ 
     true,
   )
   await page.screenshot({ path: info.outputPath('feedback-report.png') })
+
+  const advancedTime = new Date(initialTime.getTime() + 60_000)
+  await page.clock.setFixedTime(advancedTime)
+  const refreshedHistory = page.waitForRequest((request) => {
+    const url = new URL(request.url())
+    return url.pathname.endsWith('/takeaway/feedback')
+      && url.searchParams.get('to') === advancedTime.toISOString()
+      && url.searchParams.get('page') === '1'
+  })
+  await page.getByRole('button', { name: 'Làm mới', exact: true }).click()
+  await refreshedHistory
+  await expect(page.getByText('FB-1', { exact: true })).toBeVisible()
 })
 
 test('shift parser accepts shortage amounts without accepting unsafe numeric money', async ({
