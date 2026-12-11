@@ -108,13 +108,14 @@ function InvoicePromotions() {
     <div className="mx-auto max-w-7xl space-y-5 p-4 sm:p-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="flex items-center gap-2 text-2xl font-semibold">
-          <Ticket size={24} aria-hidden="true" />
+          <Ticket size={24} aria-hidden="true" className="shrink-0" />
           Khuyến mãi hóa đơn
         </h1>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="outline"
             size="sm"
+            className="min-h-10"
             disabled={query.isFetching}
             onClick={() => void query.refetch()}
           >
@@ -122,7 +123,7 @@ function InvoicePromotions() {
             Làm mới
           </Button>
           {canCreate && (
-            <Button size="sm" onClick={() => setCreateOpen(true)}>
+            <Button size="sm" className="min-h-10" onClick={() => setCreateOpen(true)}>
               <Plus size={16} aria-hidden="true" />
               Tạo khuyến mãi mới
             </Button>

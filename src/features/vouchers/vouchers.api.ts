@@ -7,6 +7,7 @@ const dateTime = z.iso.datetime({ offset: true })
 const count = z.number().int().nonnegative()
 export const voucherStatuses = ['AVAILABLE', 'UPCOMING', 'RESERVED', 'USED', 'EXPIRED', 'REVOKED'] as const
 export const voucherStatusSchema = z.enum(voucherStatuses)
+const voucherSourceSchema = z.enum(['CLAIM', 'GIFT', 'DIRECT'])
 const termsSchema = z.object({
   id: z.uuid(), name: z.string(), description: z.string().nullish(),
   discountType: z.enum(['PERCENTAGE', 'FIXED_AMOUNT']), discountValue: moneySchema,
@@ -20,11 +21,11 @@ export const campaignDetailSchema = campaignSchema.extend({
   stats: z.object({ claimed: count, gifted: count, reserved: count, redeemed: count, revoked: count }),
 })
 export const walletEntrySchema = z.object({
-  id: z.uuid(), source: z.enum(['CLAIM', 'GIFT']), status: voucherStatusSchema,
+  id: z.uuid(), source: voucherSourceSchema, status: voucherStatusSchema,
   createdAt: dateTime, expiresAt: dateTime, campaign: termsSchema, orderId: z.uuid().nullable(),
 })
 export const voucherGrantSchema = z.object({
-  id: z.uuid(), campaignId: z.uuid(), customerId: z.uuid(), source: z.enum(['CLAIM', 'GIFT']),
+  id: z.uuid(), campaignId: z.uuid(), customerId: z.uuid(), source: voucherSourceSchema,
   status: voucherStatusSchema, sourceOrderId: z.uuid().nullable(), reason: z.string().nullable(),
   createdAt: dateTime, updatedAt: dateTime, expiresAt: dateTime,
 })
@@ -117,6 +118,22 @@ export async function getVoucherGrant(id: string, signal?: AbortSignal) {
   return grant
 }
 export const issueVoucherSchema = z.object({ sourceOrderId: z.uuid(), reason: z.string().trim().min(2).max(500), idempotencyKey: z.string().min(8).max(120) })
+const directVoucherSchema = issueVoucherSchema.omit({ sourceOrderId: true }).extend({ customerId: z.uuid() })
+
+export function findVoucherRecipients(email: string, signal?: AbortSignal) {
+  return apiGet(
+    `/voucher-campaigns/recipients${search({ email })}`,
+    z.array(z.object({ id: z.uuid(), email: z.string() })).max(10),
+    signal,
+    true,
+  )
+}
+
+export async function issueDirectVoucher(campaignId: string, payload: z.input<typeof directVoucherSchema>) {
+  const result = await apiMutate(`/voucher-campaigns/${campaignId}/direct-grants`, 'POST', issuedVoucherSchema, directVoucherSchema.parse(payload))
+  if (result.customerId !== payload.customerId) throw new ApiError(502, 'CLIENT_RESPONSE_INVALID')
+  return result
+}
 export type IssueVoucherInput = z.infer<typeof issueVoucherSchema>
 export function issueVoucher(campaignId: string, payload: IssueVoucherInput) {
   return apiMutate(`/voucher-campaigns/${campaignId}/grants`, 'POST', issuedVoucherSchema, issueVoucherSchema.parse(payload))

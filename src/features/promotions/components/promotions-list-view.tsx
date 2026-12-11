@@ -50,16 +50,16 @@ const statusFilterLabel: Record<PromotionStatus, string> = {
   EXPIRED: 'Chỉ đã hết hạn',
   DELETED: 'Chỉ đã ngưng',
 }
-const selectClass = 'h-10 w-full min-w-0 rounded-md border border-input bg-card px-3 text-sm'
+const selectClass = 'block h-10 w-full min-w-0 rounded-lg border border-input bg-card px-3 text-sm'
 
 export function PromotionsListView(props: Props) {
   const { t } = useTranslation()
   const { promotionsData: data, onPageChange } = props
   return (
-    <div className="space-y-4">
-      <section className="space-y-3 border-y border-border py-4">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="space-y-1">
+    <div className="@container min-w-0 space-y-4">
+      <section aria-label="Bộ lọc khuyến mãi" className="space-y-4 rounded-xl border border-border bg-card p-4">
+        <div className="grid items-end gap-x-4 gap-y-3 @min-[32rem]:grid-cols-2 @min-[62rem]:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.25fr)]">
+          <div className="grid min-w-0 gap-2">
             <label htmlFor="promotion-search" className="text-sm font-medium">
               Tìm kiếm chương trình
             </label>
@@ -67,7 +67,7 @@ export function PromotionsListView(props: Props) {
               <Search
                 size={16}
                 aria-hidden="true"
-                className="absolute left-3 top-3 text-muted-foreground"
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
               />
               <Input
                 id="promotion-search"
@@ -79,7 +79,7 @@ export function PromotionsListView(props: Props) {
               />
             </div>
           </div>
-          <div className="space-y-1">
+          <div className="grid min-w-0 gap-2">
             <label htmlFor="promotion-status" className="text-sm font-medium">
               Trạng thái hiệu lực
             </label>
@@ -101,7 +101,7 @@ export function PromotionsListView(props: Props) {
               ))}
             </select>
           </div>
-          <div className="space-y-1">
+          <div className="grid min-w-0 gap-2">
             <label htmlFor="promotion-type" className="text-sm font-medium">
               Hình thức giảm giá
             </label>
@@ -120,11 +120,11 @@ export function PromotionsListView(props: Props) {
               <option value="FIXED_AMOUNT">Số tiền cố định (₫)</option>
             </select>
           </div>
-          <div className="space-y-1">
+          <div className="grid min-w-0 gap-2">
             <label htmlFor="promotion-sort" className="text-sm font-medium">
               Sắp xếp theo
             </label>
-            <div className="grid grid-cols-[minmax(0,1fr)_5rem] gap-2">
+            <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_5.5rem] gap-2">
               <select
                 id="promotion-sort"
                 className={selectClass}
@@ -153,7 +153,7 @@ export function PromotionsListView(props: Props) {
             </div>
           </div>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border pt-3 text-sm">
           <label className="flex items-center gap-2">
             <input
               type="checkbox"

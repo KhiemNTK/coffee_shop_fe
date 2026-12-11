@@ -1,13 +1,14 @@
 import { useRef, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Check, Pause, Play, Save } from 'lucide-react'
+import { Check, Lock, Pause, Play, Save, Ticket } from 'lucide-react'
 import type { Session } from '@/features/auth/session'
 import { ApiError, errorMessage } from '@/shared/api/client'
-import { Button, Dialog, DialogFooter, DialogHeader, DialogTitle, Input } from '@/shared/ui'
-import { fromStoreLocal, toStoreLocal } from '@/shared/lib/store-time'
+import { Badge, Button, Dialog, DialogFooter, DialogHeader, DialogTitle, Input } from '@/shared/ui'
+import { formatPrice } from '@/shared/lib/format'
+import { formatStoreDateTime, fromStoreLocal, toStoreLocal } from '@/shared/lib/store-time'
 import { campaignInputSchema, createCampaign, getCampaign, isUncertainVoucherWrite, pauseCampaign, publishCampaign, updateCampaign, voucherKeys, type CampaignInput, type VoucherCampaign } from './vouchers.api'
-import { VoucherReadState, VoucherTerms } from './voucher-ui'
+import { VoucherReadState } from './voucher-ui'
 import { VoucherGrants } from './voucher-grants'
 
 type Props = { campaignId: string | null; session: Session; onClose: () => void; onChanged: () => void }
@@ -62,13 +63,21 @@ function CampaignEditor({ initial, stats, onReload, ...props }: Props & {
     mutation.mutate(action)
   }
   const locked = mutation.isPending || blocked || !canManage
-  return <Dialog open maxWidth="lg" onClose={() => { if (!flight.current) props.onClose() }}>
-    <DialogHeader><DialogTitle>{initial?.name ?? t('voucher.create')}</DialogTitle></DialogHeader>
+  return <Dialog open maxWidth={initial ? 'xl' : 'lg'} className="rounded-2xl p-4 sm:p-6" onClose={() => { if (!flight.current) props.onClose() }}>
+    <DialogHeader className="mb-5">
+      <DialogTitle className="break-words text-xl sm:text-2xl">{initial?.name ?? t('voucher.create')}</DialogTitle>
+      {initial && <div className="flex flex-wrap items-center gap-2 pt-1">
+        <Badge variant={initial.status === 'ACTIVE' ? 'success' : initial.status === 'PAUSED' ? 'warning' : 'secondary'}>
+          {t(`voucher.campaignStatus.${initial.status}`)}
+        </Badge>
+        <Badge variant="outline">{t(initial.isPublic ? 'voucher.public' : 'voucher.private')}</Badge>
+      </div>}
+    </DialogHeader>
     {mutation.error && <p role="alert" className="mb-3 break-words text-sm text-destructive">{errorMessage(mutation.error)}</p>}
     {blocked && <div className="mb-4 space-y-3"><p role="status" className="text-sm">{t(initial ? 'voucher.reviewChanged' : 'voucher.createUncertain')}</p>
       {onReload && <Button variant="outline" onClick={onReload}>{t('voucher.review')}</Button>}</div>}
     {validation && <p role="alert" className="mb-3 text-sm text-destructive">{validation}</p>}
-    {published || !canManage ? initial && <VoucherTerms campaign={initial} /> : <form onSubmit={event => {
+    {published || !canManage ? initial && <CampaignSummary campaign={initial} published={published} /> : <form onSubmit={event => {
       event.preventDefault()
       if (locked) return
       const form = new FormData(event.currentTarget)
@@ -99,18 +108,62 @@ function CampaignEditor({ initial, stats, onReload, ...props }: Props & {
       </fieldset>
       <Button type="submit" disabled={locked}><Save size={16} aria-hidden="true" />{t('voucher.save')}</Button>
     </form>}
-    {published && <p className="mt-3 text-sm text-muted-foreground">{t('voucher.termsLocked')}</p>}
-    {initial && stats && <dl className="my-5 grid grid-cols-2 gap-3 border-y border-border py-4 sm:grid-cols-5">
-      {(['claimed', 'gifted', 'reserved', 'redeemed', 'revoked'] as const).map(key => <div key={key}><dt className="break-words text-xs text-muted-foreground">{t(`voucher.stats.${key}`)}</dt><dd className="font-semibold tabular-nums">{stats[key]}</dd></div>)}
+    {initial && stats && <dl className="my-5 grid grid-cols-2 gap-2 sm:grid-cols-5">
+      {(['claimed', 'gifted', 'reserved', 'redeemed', 'revoked'] as const).map(key => <div key={key} className="flex min-w-0 flex-col justify-between gap-2 rounded-lg border border-border bg-muted/30 px-3 py-2.5">
+        <dt className="break-words text-xs font-medium text-muted-foreground">{t(`voucher.stats.${key}`)}</dt>
+        <dd className="text-lg font-semibold tabular-nums">{stats[key]}</dd>
+      </div>)}
     </dl>}
     {initial && canManage && <div className="my-4 space-y-3">
       {command ? <><p className="text-sm">{t(command === 'publish' ? 'voucher.publishConfirm' : 'voucher.statusConfirm')}</p><div className="flex flex-wrap gap-2"><Button disabled={locked} onClick={() => send({ kind: command })}><Check size={16} aria-hidden="true" />{t('voucher.confirm')}</Button><Button variant="outline" disabled={mutation.isPending} onClick={() => setCommand(null)}>{t('voucher.cancel')}</Button></div></>
-        : <Button variant="outline" disabled={locked} onClick={() => setCommand(published ? initial.status === 'PAUSED' ? 'ACTIVE' : 'PAUSED' : 'publish')}>
+        : <Button variant={initial.status === 'ACTIVE' ? 'outline' : 'default'} className="min-h-11 whitespace-normal" disabled={locked} onClick={() => setCommand(published ? initial.status === 'PAUSED' ? 'ACTIVE' : 'PAUSED' : 'publish')}>
           {initial.status === 'ACTIVE' ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
           {t(published ? initial.status === 'PAUSED' ? 'voucher.resume' : 'voucher.pause' : 'voucher.publish')}
         </Button>}
     </div>}
-    {initial && <VoucherGrants campaignId={initial.id} session={props.session} onChanged={props.onChanged} />}
+    {initial && <VoucherGrants campaignId={initial.id} session={props.session} onChanged={props.onChanged}
+      canIssueDirect={!initial.isPublic && initial.status === 'ACTIVE'} />}
     <DialogFooter><Button variant="outline" disabled={mutation.isPending} onClick={props.onClose}>{t('voucher.close')}</Button></DialogFooter>
   </Dialog>
+}
+
+function CampaignSummary({ campaign, published }: { campaign: VoucherCampaign; published: boolean }) {
+  const { t, i18n } = useTranslation()
+  const discount = campaign.discountType === 'PERCENTAGE'
+    ? t('voucher.percentage', { value: new Intl.NumberFormat(i18n.resolvedLanguage, { maximumFractionDigits: 2 }).format(Number(campaign.discountValue)) })
+    : t('voucher.amount', { value: formatPrice(campaign.discountValue) })
+  const description = campaign.description?.trim()
+  const issued = t('voucher.issued', { issued: campaign.issuedCount, limit: campaign.issuanceLimit })
+
+  return (
+    <div className="overflow-hidden rounded-xl border border-border">
+      <div className="grid sm:grid-cols-2">
+        <div className="min-w-0 space-y-3 bg-primary/5 p-4 sm:p-5">
+          <p className="flex items-center gap-2.5 break-words text-2xl font-bold leading-tight text-primary dark:text-foreground">
+            <Ticket size={21} aria-hidden="true" className="shrink-0" />{discount}
+          </p>
+          {description && description !== campaign.name.trim() && (
+            <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-muted-foreground">{description}</p>
+          )}
+          <ul className="space-y-1.5 text-sm">
+            <li>{t('voucher.minimum', { value: formatPrice(campaign.minSubtotal) })}</li>
+            {campaign.maxDiscount != null && <li>{t('voucher.maximum', { value: formatPrice(campaign.maxDiscount) })}</li>}
+          </ul>
+        </div>
+        <div className="min-w-0 space-y-4 border-t border-border p-4 sm:border-t-0 sm:border-l sm:p-5">
+          <dl className="grid gap-2.5 text-sm">
+            <div><dt className="text-xs text-muted-foreground">{t('voucher.startDate')}</dt><dd className="mt-0.5 font-medium tabular-nums">{formatStoreDateTime(campaign.startDate)}</dd></div>
+            <div><dt className="text-xs text-muted-foreground">{t('voucher.endDate')}</dt><dd className="mt-0.5 font-medium tabular-nums">{formatStoreDateTime(campaign.endDate)}</dd></div>
+          </dl>
+          <div className="space-y-1.5">
+            <p className="text-sm font-medium tabular-nums">{issued}</p>
+            <progress className="block h-2 w-full accent-primary" aria-label={issued} value={campaign.issuedCount} max={campaign.issuanceLimit} />
+          </div>
+        </div>
+      </div>
+      {published && <p className="flex items-start gap-2 border-t border-border px-4 py-2.5 text-xs leading-relaxed text-muted-foreground sm:px-5">
+        <Lock size={14} aria-hidden="true" className="mt-0.5 shrink-0" />{t('voucher.termsLocked')}
+      </p>}
+    </div>
+  )
 }
