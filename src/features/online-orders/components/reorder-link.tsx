@@ -18,8 +18,8 @@ export function ReorderLink({
     ? `${window.location.origin}/reorder#requestId=${encodeURIComponent(requestId)}&key=${encodeURIComponent(key.data.reorderToken)}`
     : ''
   return (
-    <section className="space-y-2 border-t border-border pt-4">
-      <Button variant="outline" isLoading={key.isPending} onClick={() => key.mutate()}>
+    <section className="flex min-w-0 flex-col items-start gap-3 border-t border-border pt-4">
+      <Button variant="outline" className="min-h-11 max-w-full whitespace-normal" isLoading={key.isPending} onClick={() => key.mutate()}>
         {translate('takeaway.createReorderLink')}
       </Button>
       {key.error && (
@@ -29,9 +29,11 @@ export function ReorderLink({
       )}
       {key.data && (
         <>
-          <label className="block text-sm">
-            {translate('takeaway.privateLinkExpiry')}{' '}
-            {new Date(key.data.expiresAt).toLocaleDateString('vi-VN')}
+          <label className="flex w-full min-w-0 flex-col gap-2 text-sm leading-relaxed">
+            <span>
+              {translate('takeaway.privateLinkExpiry')}{' '}
+              {new Date(key.data.expiresAt).toLocaleDateString('vi-VN')}
+            </span>
             <Input readOnly value={url} onFocus={(event) => event.target.select()} />
           </label>
           <Link

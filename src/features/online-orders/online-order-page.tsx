@@ -5,6 +5,7 @@ import { getPublicStore } from '../menu/menu.api'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, Coffee, Package } from 'lucide-react'
 import { Badge, Button } from '../../shared/ui'
+import { cn } from '../../shared/ui/utils'
 import { TakeawayMenuView } from './components/takeaway-menu-view'
 import { OrderTrackingView } from '@/features/online-orders/order-tracking-view'
 import { OrderLookupView } from './components/order-lookup-view'
@@ -116,15 +117,18 @@ export default function OnlineOrderPage() {
       {/* Main Views */}
       <main className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-6 flex-1">
         {(store.data?.address || store.data?.phone) && (
-          <address className="mb-5 border-b border-border pb-4 text-sm not-italic">
+          <address className={cn(
+            'mb-6 flex flex-col items-start gap-2 border-b border-border pb-5 text-sm leading-relaxed not-italic',
+            view === 'track' && 'mx-auto max-w-2xl',
+          )}>
             <strong>
               {translate('takeaway.storePrefix')}{' '}
               {store.data.name ?? translate('takeaway.storeFallback')}
             </strong>
-            {store.data.address && <p className="mt-1 break-words">{store.data.address}</p>}
+            {store.data.address && <p className="break-words text-muted-foreground">{store.data.address}</p>}
             {store.data.phone && (
               <a
-                className="mt-1 inline-block underline"
+                className="font-medium text-primary underline underline-offset-4"
                 href={`tel:${store.data.phone.replace(/[^+0-9]/g, '')}`}
               >
                 {store.data.phone}

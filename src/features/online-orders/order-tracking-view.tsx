@@ -253,9 +253,9 @@ export function OrderTrackingView({
   )
 
   return (
-    <div className="max-w-2xl mx-auto space-y-5">
+    <div className="mx-auto flex max-w-2xl min-w-0 flex-col gap-5">
       {/* Top Banner & Control */}
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <Button
           type="button"
           variant="ghost"
@@ -307,29 +307,30 @@ export function OrderTrackingView({
       {order && (
         <section
           aria-label={translate('takeaway.receipt')}
-          className="space-y-3 border-y border-border py-4"
+          className="flex min-w-0 flex-col gap-4 rounded-xl border border-border bg-card p-4 sm:p-5"
         >
           <h2 className="text-base font-semibold">{translate('takeaway.receipt')}</h2>
-          <p className="text-sm">
-            {translate('takeaway.idPrefix')}{' '}
-            <code className="break-all text-xs">{orderAuth.requestId}</code>
-          </p>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => void copyCode(orderAuth.requestId)}>
-              <Copy size={16} /> {translate('takeaway.copyId')}
+          <dl className="flex min-w-0 flex-col gap-1.5 rounded-lg bg-muted/50 px-3 py-2.5">
+            <dt className="text-sm font-medium text-muted-foreground">{translate('takeaway.idPrefix')}</dt>
+            <dd className="min-w-0 break-all font-mono text-sm leading-relaxed">{orderAuth.requestId}</dd>
+          </dl>
+          <div className="grid gap-2.5 sm:flex sm:flex-wrap">
+            <Button variant="outline" size="sm" className="min-h-11 whitespace-normal" onClick={() => void copyCode(orderAuth.requestId)}>
+              <Copy size={16} className="shrink-0" aria-hidden="true" /> {translate('takeaway.copyId')}
             </Button>
             <Button
               variant="outline"
               size="sm"
+              className="min-h-11 whitespace-normal"
               onClick={() => void copyCode(orderAuth.accessToken)}
             >
-              <Copy size={16} /> {translate('takeaway.copyAccess')}
+              <Copy size={16} className="shrink-0" aria-hidden="true" /> {translate('takeaway.copyAccess')}
             </Button>
-            <Button variant="outline" size="sm" onClick={downloadReceipt}>
-              <Download size={16} /> {translate('takeaway.downloadReceipt')}
+            <Button variant="outline" size="sm" className="min-h-11 whitespace-normal" onClick={downloadReceipt}>
+              <Download size={16} className="shrink-0" aria-hidden="true" /> {translate('takeaway.downloadReceipt')}
             </Button>
           </div>
-          <p className="text-xs text-muted-foreground">{translate('takeaway.receiptPrivacy')}</p>
+          <p className="text-sm leading-relaxed text-muted-foreground">{translate('takeaway.receiptPrivacy')}</p>
           {order.status === 'ACCEPTED' && order.fulfillmentStatus !== 'COLLECTED' && (
             <div className="space-y-3">
               <Button variant="outline" aria-pressed={showQr} onClick={() => setShowQr(value => !value)}>{translate(showQr ? 'customer.hidePickupCode' : 'takeaway.showPickupQr')}</Button>
@@ -436,7 +437,7 @@ export function OrderTrackingView({
               )}
 
               {/* Timing & Pickup details */}
-              <div className="grid grid-cols-2 gap-4 pt-3 border-t border-border text-xs">
+              <div className="grid gap-4 border-t border-border pt-4 text-sm leading-relaxed sm:grid-cols-2">
                 <div>
                   <span className="text-muted-foreground">
                     {translate('takeaway.pickupTimePrefix')}
