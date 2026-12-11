@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { CalendarDays, CheckCircle2, Copy, RefreshCw, Search, Sparkles } from 'lucide-react'
+import { CalendarDays, CheckCircle2, Copy, QrCode, RefreshCw, Search, Sparkles } from 'lucide-react'
 import { SiteHeader } from '@/features/storefront/site-header'
 import {
   createPublicReservationRequest,
@@ -19,10 +19,17 @@ import { isValidPhone, normalizePhone } from '@/shared/lib/phone'
 import { authConfig } from '../auth/auth.config'
 import { Turnstile } from '../auth/turnstile'
 import { Button, Dialog, DialogFooter, DialogTitle, Input } from '../../shared/ui'
+import { PaymentQr } from '@/shared/ui/payment-qr'
+import { AccessCodeScanner } from '@/shared/ui/access-code-scanner'
 
 const storageKey = 'coffee_shop_reservation_access_token'
 const pendingKey = `${storageKey}_pending`
 const validToken = (value: string) => /^[A-Za-z0-9_-]{43}$/.test(value)
+
+function parseReservationToken(value: string) {
+  const token = value.trim()
+  return validToken(token) ? token : null
+}
 
 function savedToken() {
   try {
@@ -44,6 +51,8 @@ export function PublicReservationsPage() {
   const uncertainRef = useRef(false)
   const submittingRef = useRef(false)
   const [tokenInput, setTokenInput] = useState('')
+  const [lookupError, setLookupError] = useState('')
+  const [qrToken, setQrToken] = useState<string | null>(null)
   const [activeToken, setActiveToken] = useState(savedToken)
   const [customerName, setCustomerName] = useState('')
   const [phoneNumber, setPhoneNumber] = useState('')
@@ -141,6 +150,8 @@ export function PublicReservationsPage() {
     }
     setActiveToken(null)
     setTokenInput('')
+    setLookupError('')
+    setQrToken(null)
     setCopied(false)
     setFormError('')
     create.reset()
@@ -155,6 +166,24 @@ export function PublicReservationsPage() {
     /* Use the in-memory submission state. */
   }
   const locked = create.isPending || Boolean(pendingPayload)
+  const lookup = useCallback((value: string) => {
+    if (locked || submittingRef.current) return
+    const token = parseReservationToken(value)
+    if (!token) {
+      setLookupError(translate('reservation.invalidAccess'))
+      return
+    }
+    setLookupError('')
+    setCopied(false)
+    setQrToken(null)
+    setTokenInput(token)
+    try {
+      sessionStorage.setItem(storageKey, token)
+    } catch {
+      /* Lookup remains available in memory. */
+    }
+    setActiveToken(token)
+  }, [locked, translate])
   const data = tracking.data
   const reservationFinished =
     data?.status === 'APPROVED' && data.reservationStatus && data.reservationStatus !== 'PENDING'
@@ -217,6 +246,18 @@ export function PublicReservationsPage() {
                 <span className="ml-1 text-xs">{translate("reservation.copy")}</span>
               </Button>
             </div>
+
+            {tracking.isSuccess && <div className="space-y-3">
+              <Button type="button" variant="outline" size="sm" aria-expanded={qrToken === activeToken}
+                onClick={() => setQrToken(qrToken === activeToken ? null : activeToken)}>
+                <QrCode size={16} aria-hidden="true" />
+                {translate(qrToken === activeToken ? 'reservation.hideAccessQr' : 'reservation.showAccessQr')}
+              </Button>
+              {qrToken === activeToken && <div className="space-y-3 rounded-xl border border-border p-4">
+                <PaymentQr value={activeToken} label={translate('reservation.accessQrLabel')} />
+                <p className="text-center text-sm text-muted-foreground">{translate('reservation.accessQrPrivacy')}</p>
+              </div>}
+            </div>}
 
             {copied && (
               <p role="status" className="text-xs font-semibold text-emerald-600 bg-emerald-50 border border-emerald-200 rounded-lg p-2.5">
@@ -578,44 +619,41 @@ export function PublicReservationsPage() {
           </div>
 
           {/* Tra cứu mã đặt bàn (Lookup Card) */}
-          <div className="rounded-[18px] border border-border/80 bg-card p-5 sm:p-6 shadow-xs">
+          <div className="space-y-4 rounded-[18px] border border-border/80 bg-card p-5 shadow-xs sm:p-6">
             <form
               className="space-y-3"
               onSubmit={(event) => {
                 event.preventDefault()
-                if (locked) return
-                const token = tokenInput.trim()
-                if (!validToken(token)) {
-                  setFormError(translate('reservation.invalidAccess'))
-                  return
-                }
-                try {
-                  sessionStorage.setItem(storageKey, token)
-                } catch {
-                  /* Manual lookup does not create a request. */
-                }
-                setActiveToken(token)
+                lookup(tokenInput)
               }}
             >
               <label htmlFor="reservation-token" className="block text-sm font-bold text-foreground">
                 {translate('reservation.lookupByAccess')}
               </label>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Input
                   id="reservation-token"
                   value={tokenInput}
                   disabled={locked}
+                  aria-invalid={Boolean(lookupError)}
+                  aria-describedby={lookupError ? 'reservation-lookup-error' : undefined}
                   maxLength={43}
                   autoComplete="off"
                   placeholder={translate("reservation.tokenPlaceholder")}
-                  onChange={(event) => setTokenInput(event.target.value)}
+                  onChange={(event) => { setTokenInput(event.target.value); setLookupError('') }}
+                  className="h-11 min-w-0 flex-1 basis-48"
                 />
-                <Button type="submit" variant="outline" disabled={locked} className="shrink-0">
+                <Button type="submit" variant="outline" disabled={locked} className="min-h-11 shrink-0">
                   <Search size={15} className="mr-1" />
                   {translate('reservation.lookup')}
                 </Button>
               </div>
+              {lookupError && <p id="reservation-lookup-error" role="alert" className="text-sm text-destructive">{lookupError}</p>}
             </form>
+            <div className="border-t border-border pt-3">
+              <AccessCodeScanner onScan={lookup} disabled={locked} parseToken={parseReservationToken}
+                label={translate('reservation.scanAccessQr')} invalidMessage={translate('reservation.invalidAccessQr')} />
+            </div>
           </div>
         </div>
       </div>

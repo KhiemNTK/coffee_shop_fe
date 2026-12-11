@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { expect, test, type Page } from '@playwright/test'
+import { toDataURL } from 'qrcode'
 import { defaultMockAdminAuth, defaultMockAdminEmployee, envelope } from './helpers.js'
 
 const id = '97000000-0000-4000-8000-000000000001'
@@ -280,26 +281,28 @@ async function openCollection(page: Page) {
   await page.getByRole('button', { name: 'Khách nhận & Thu tiền' }).click()
 }
 
-test('QR camera fills the credential, stops its tracks and never auto-collects money', async ({
+test('QR camera works without BarcodeDetector and never auto-collects money', async ({
   page,
 }, info) => {
-  await page.addInitScript((code) => {
-    const state = window as unknown as { cameraStops: number; BarcodeDetector: unknown }
+  await page.addInitScript((imageUrl) => {
+    const state = window as unknown as { cameraStops: number }
     state.cameraStops = 0
-    state.BarcodeDetector = class {
-      static async getSupportedFormats() {
-        return ['qr_code']
-      }
-      async detect() {
-        return [{ rawValue: code }]
-      }
-    }
+    Object.defineProperty(window, 'BarcodeDetector', { value: undefined })
     Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
       value: async () => {
-        const stream = document.createElement('canvas').captureStream()
+        const image = new Image()
+        image.src = imageUrl
+        await image.decode()
+        const canvas = document.createElement('canvas')
+        canvas.width = image.width
+        canvas.height = image.height
+        const context = canvas.getContext('2d')!
+        const stream = canvas.captureStream(15)
+        const frames = setInterval(() => context.drawImage(image, 0, 0), 70)
         for (const track of stream.getTracks()) {
           const stop = track.stop.bind(track)
           track.stop = () => {
+            clearInterval(frames)
             state.cameraStops++
             stop()
           }
@@ -307,9 +310,7 @@ test('QR camera fills the credential, stops its tracks and never auto-collects m
         return stream
       },
     })
-    HTMLMediaElement.prototype.play = async () => {}
-    Object.defineProperty(HTMLMediaElement.prototype, 'readyState', { get: () => 4 })
-  }, token)
+  }, await toDataURL(token))
   let collections = 0
   await page.route(`**/api/v1/online-orders/requests/${id}/collect`, (route) => {
     collections++
@@ -330,7 +331,7 @@ test('QR camera fills the credential, stops its tracks and never auto-collects m
 
 test('unsupported camera keeps manual pickup entry usable', async ({ page }) => {
   await page.addInitScript(() => {
-    Object.defineProperty(window, 'BarcodeDetector', { value: undefined })
+    Object.defineProperty(navigator.mediaDevices, 'getUserMedia', { value: undefined })
   })
   await openCollection(page)
   await page.getByRole('button', { name: 'Quét QR nhận món', exact: true }).click()
