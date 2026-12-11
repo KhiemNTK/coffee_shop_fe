@@ -10,7 +10,7 @@ import { PaymentGatewayPanel } from '@/features/invoices/payment-gateway-panel'
 import { CheckoutReceipt } from '@/features/printing/checkout-receipt'
 import { PrecheckPrint } from '@/features/printing/precheck-print'
 import { ShiftRequiredLink } from '@/features/cashier-shifts/shift-required-link'
-import { CheckCircle2, CreditCard, DollarSign, QrCode } from 'lucide-react'
+import { Banknote, CheckCircle2, CreditCard, DollarSign, QrCode } from 'lucide-react'
 import { ApiError, errorMessage } from '../../shared/api/client'
 import { useRetryAfter } from '../../shared/api/use-retry-after'
 import { ApiErrorAlert } from '../../shared/ui/api-error-alert'
@@ -119,7 +119,7 @@ export function CheckoutModal({
   const [method, setMethod] = useState<'CASH' | 'CARD' | 'DIGITAL'>(
     submittedDirect?.payload.paymentMethod ?? (canDirect ? 'CASH' : 'DIGITAL')
   )
-  const [tendered, setTendered] = useState(submittedDirect?.payload.amountTendered ?? totalAmount)
+  const [tendered, setTendered] = useState(() => (submittedDirect?.payload.amountTendered ?? totalAmount).replace(/\.00$/, ''))
   const [error, setError] = useState<unknown>(null)
   const retryWait = useRetryAfter(error)
   const [shiftRequired, setShiftRequired] = useState(false)
@@ -132,6 +132,8 @@ export function CheckoutModal({
   const tenderedMinor = parsedTendered.success ? minorAmount(parsedTendered.data) : null
   const tenderedEnough = tenderedMinor !== null && tenderedMinor >= totalMinor
   const change = tenderedEnough ? tenderedMinor - totalMinor : 0n
+  const totalConfirmed = quoteReady || Boolean(submittedDirect)
+  const cashShort = totalConfirmed && tenderedMinor !== null && !tenderedEnough
   const quickDenominations = [
     totalMinor,
     ((totalMinor + 4_999_999n) / 5_000_000n) * 5_000_000n,
@@ -284,7 +286,8 @@ export function CheckoutModal({
         if (!open && !flight.current && !submittedDirect && !digitalUncertain && !gatewayLocked)
           onClose()
       }}
-      maxWidth={invoice ? 'sm' : 'md'}
+      maxWidth={invoice ? 'sm' : 'xl'}
+      className="rounded-2xl p-4 sm:p-6"
     >
       {invoice ? (
         <div className="py-2 text-center">
@@ -346,10 +349,12 @@ export function CheckoutModal({
       ) : (
         <div>
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-lg font-bold text-foreground">
-              <DollarSign className="h-5 w-5 text-primary" /> {translate('pos.checkoutHeading')}
+            <DialogTitle className="flex items-center gap-3 text-xl font-bold text-foreground">
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary dark:text-emerald-300">
+                <Banknote className="size-5" aria-hidden="true" />
+              </span>
+              {translate('pos.checkoutHeading')}
             </DialogTitle>
-            <DialogDescription>{translate('pos.paymentDescription')}</DialogDescription>
           </DialogHeader>
 
           {error != null && (
@@ -374,353 +379,307 @@ export function CheckoutModal({
             </Button>
           )}
 
-          <div className="mt-4">
-            <PrecheckPrint
-              input={{
-                orderSessionId: sessionId,
-                orderItemIds: billableItems.length ? selectedIds : undefined,
-                promotionId: promotionId || null,
-              }}
-              disabled={paymentLocked || !quoteReady}
-            />
-          </div>
+          <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+            <div className="min-w-0 space-y-4 rounded-2xl border border-border bg-muted/20 p-3.5 sm:p-4">
+              <PrecheckPrint
+                input={{
+                  orderSessionId: sessionId,
+                  orderItemIds: billableItems.length ? selectedIds : undefined,
+                  promotionId: promotionId || null,
+                }}
+                disabled={paymentLocked || !quoteReady}
+              />
 
-          {billableItems.length > 0 && (
-            <fieldset
-              disabled={
-                pending || Boolean(activeInvoiceId) || Boolean(submittedDirect) || digitalUncertain
-              }
-              className="mt-4 space-y-2"
-            >
-              <legend className="text-sm font-medium">{translate('pos.invoiceItems')}</legend>
-              <div className="max-h-48 overflow-y-auto divide-y">
-                {billableItems.map((item) => (
-                  <label key={item.id} className="flex items-start gap-2 py-2 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={selectedIds.includes(item.id)}
-                      onChange={(event) =>
-                        setSelectedIds((ids) =>
-                          event.target.checked
-                            ? [...ids, item.id]
-                            : ids.filter((id) => id !== item.id)
-                        )
-                      }
-                    />
-                    <span className="min-w-0 flex-1 break-words">
-                      {item.quantity} × {item.menuItem.name}
-                      <OrderOptions options={item.selectedOptions} />
-                    </span>
-                  </label>
-                ))}
-              </div>
-              {access.has('/promotions_read') && (
-                <label className="block text-sm">
-                  {translate('nav.promotions')}
-                  <select
-                    aria-label={translate('nav.promotions')}
-                    className="mt-1 w-full rounded-md border bg-background p-2"
-                    value={promotionId}
-                    disabled={!promotions.isSuccess}
-                    onChange={(event) => setPromotionId(event.target.value)}
-                  >
-                    <option value="">{translate('pos.noPromotion')}</option>
-                    {promotionId &&
-                      !promotions.data?.list.some((promotion) => promotion.id === promotionId) && (
-                        <option value={promotionId}>{translate('pos.promotionUnconfirmed')}</option>
-                      )}
-                    {promotions.data?.list.map((promotion) => (
-                      <option key={promotion.id} value={promotion.id}>
-                        {promotion.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              {promotionId && !promotions.isFetching && !promotionAvailable && (
-                <div role="alert" className="space-y-2 text-sm text-destructive">
-                  <p>{translate('pos.promotionUnknown')}</p>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setPromotionId('')}
-                  >
-                    {translate('pos.removePromotion')}
-                  </Button>
+            {billableItems.length > 0 && (
+              <fieldset
+                disabled={
+                  pending || Boolean(activeInvoiceId) || Boolean(submittedDirect) || digitalUncertain
+                }
+                className="min-w-0 space-y-3"
+              >
+                <legend className="text-sm font-medium">{translate('pos.invoiceItems')}</legend>
+                <div className="max-h-44 divide-y divide-border overflow-y-auto rounded-lg border border-border bg-card px-3">
+                  {billableItems.map((item) => (
+                    <label key={item.id} className="flex items-start gap-2 py-2 text-sm">
+                      <input
+                        className="mt-0.5 size-4 shrink-0 accent-primary"
+                        type="checkbox"
+                        checked={selectedIds.includes(item.id)}
+                        onChange={(event) =>
+                          setSelectedIds((ids) =>
+                            event.target.checked
+                              ? [...ids, item.id]
+                              : ids.filter((id) => id !== item.id)
+                          )
+                        }
+                      />
+                      <span className="min-w-0 flex-1 break-words">
+                        {item.quantity} × {item.menuItem.name}
+                        <OrderOptions options={item.selectedOptions} />
+                      </span>
+                    </label>
+                  ))}
                 </div>
-              )}
-              {promotions.isError && (
-                <p role="alert" className="text-sm text-destructive">
-                  {errorMessage(promotions.error)}{' '}
-                  <button type="button" onClick={() => void promotions.refetch()}>
-                    {translate('common.retry')}
-                  </button>
-                </p>
-              )}
-              {quote.isFetching && (
-                <p role="status" className="text-sm">
-                  {translate('pos.loadingQuote')}
-                </p>
-              )}
-              {quote.isError && (
-                <p role="alert" className="text-sm text-destructive">
-                  {errorMessage(quote.error)}{' '}
-                  <button type="button" onClick={() => void quote.refetch()}>
-                    {translate('pos.retryQuote')}
-                  </button>
-                </p>
-              )}
-              {quote.data && (
-                <p className="text-sm">
-                  {translate('pos.discount')} {formatPrice(quote.data.discountAmount)}
-                </p>
-              )}
-            </fieldset>
-          )}
-
-          {/* Tổng tiền cần thanh toán */}
-          <div className="mt-4 flex items-center justify-between rounded-xl bg-primary/10 px-4 py-3 text-primary">
-            <span className="text-sm font-semibold">{translate('pos.paymentTotal')}</span>
-            <span className="text-xl font-bold">
-              {quoteReady || submittedDirect ? formatPrice(payableTotal) : '—'}
-            </span>
-          </div>
-
-          {/* Bộ chọn phương thức thanh toán */}
-          <div className="mt-4 grid grid-cols-3 gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setMethod('CASH')
-              }}
-              disabled={
-                !canDirect ||
-                pending ||
-                Boolean(activeInvoiceId) ||
-                Boolean(submittedDirect) ||
-                digitalUncertain
-              }
-              className={cn(
-                'flex flex-col items-center justify-center gap-1.5 rounded-xl border p-3 text-xs font-bold transition-all cursor-pointer',
-                method === 'CASH'
-                  ? 'border-primary bg-primary/10 text-primary shadow-xs ring-1 ring-primary'
-                  : 'border-border bg-card text-muted-foreground hover:bg-muted'
-              )}
-            >
-              <DollarSign className="h-4 w-4" />
-              {translate('pos.cash')}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setMethod('CARD')
-              }}
-              disabled={
-                !canDirect ||
-                pending ||
-                Boolean(activeInvoiceId) ||
-                Boolean(submittedDirect) ||
-                digitalUncertain
-              }
-              className={cn(
-                'flex flex-col items-center justify-center gap-1.5 rounded-xl border p-3 text-xs font-bold transition-all cursor-pointer',
-                method === 'CARD'
-                  ? 'border-primary bg-primary/10 text-primary shadow-xs ring-1 ring-primary'
-                  : 'border-border bg-card text-muted-foreground hover:bg-muted'
-              )}
-            >
-              <CreditCard className="h-4 w-4" />
-              {translate('pos.swipeCard')}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setMethod('DIGITAL')}
-              disabled={!canDigital || pending || Boolean(submittedDirect) || digitalUncertain}
-              className={cn(
-                'flex flex-col items-center justify-center gap-1.5 rounded-xl border p-3 text-xs font-bold transition-all cursor-pointer',
-                method === 'DIGITAL'
-                  ? 'border-primary bg-primary/10 text-primary shadow-xs ring-1 ring-primary'
-                  : 'border-border bg-card text-muted-foreground hover:bg-muted'
-              )}
-            >
-              <QrCode className="h-4 w-4" />
-              {translate('pos.qr')}
-            </button>
-          </div>
-
-          {/* Nội dung Tab 1: Tiền mặt */}
-          {method === 'CASH' && (
-            <div className="mt-4 space-y-3.5">
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="amountTenderedInput"
-                  className="block text-sm font-semibold text-foreground"
-                >
-                  {translate('pos.cashInput')}
-                </label>
-                <Input
-                  id="amountTenderedInput"
-                  type="number"
-                  inputMode="decimal"
-                  min={payableTotal}
-                  step="1000"
-                  value={tendered}
-                  disabled={pending || Boolean(submittedDirect)}
-                  onChange={(e) => setTendered(e.target.value)}
-                  className="text-lg font-bold tabular-nums"
-                  required
-                />
-              </div>
-
-              {/* Phím số tiền gợi ý nhanh theo màu polymer VND */}
-              <div className="flex flex-wrap gap-2">
-                {quickDenominations.map((val) => {
-                  const isExact = val === totalMinor
-                  const is500k = val === 50_000_000n
-                  const is200k = val === 20_000_000n
-                  const is100k = val === 10_000_000n
-                  const isSelected = tenderedMinor === val
-
-                  let colorClasses = 'border-border bg-card text-foreground hover:bg-muted'
-                  if (isSelected) {
-                    colorClasses =
-                      'border-primary bg-primary/10 text-primary ring-2 ring-primary/40 font-bold'
-                  } else if (isExact) {
-                    colorClasses =
-                      'border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 font-bold'
-                  } else if (is500k) {
-                    colorClasses =
-                      'border-sky-300 bg-sky-50 text-sky-800 hover:bg-sky-100 font-semibold'
-                  } else if (is200k) {
-                    colorClasses =
-                      'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 font-semibold'
-                  } else if (is100k) {
-                    colorClasses =
-                      'border-teal-300 bg-teal-50 text-teal-800 hover:bg-teal-100 font-semibold'
-                  }
-
-                  return (
-                    <button
-                      key={String(val)}
-                      type="button"
-                      onClick={() => setTendered(decimalAmount(val))}
-                      disabled={pending || Boolean(submittedDirect)}
-                      className={cn(
-                        'rounded-lg border px-3 py-1.5 text-xs transition-all active:scale-95 cursor-pointer',
-                        colorClasses
-                      )}
+                {access.has('/promotions_read') && (
+                  <label className="block text-sm">
+                    {translate('nav.promotions')}
+                    <select
+                      aria-label={translate('nav.promotions')}
+                      className="mt-1.5 h-11 w-full rounded-lg border border-input bg-card px-3"
+                      value={promotionId}
+                      disabled={!promotions.isSuccess}
+                      onChange={(event) => setPromotionId(event.target.value)}
                     >
-                      {isExact
-                        ? `Đúng tiền (${formatPrice(decimalAmount(val))})`
-                        : formatPrice(decimalAmount(val))}
+                      <option value="">{translate('pos.noPromotion')}</option>
+                      {promotionId &&
+                        !promotions.data?.list.some((promotion) => promotion.id === promotionId) && (
+                          <option value={promotionId}>{translate('pos.promotionUnconfirmed')}</option>
+                        )}
+                      {promotions.data?.list.map((promotion) => (
+                        <option key={promotion.id} value={promotion.id}>
+                          {promotion.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                {promotionId && !promotions.isFetching && !promotionAvailable && (
+                  <div role="alert" className="space-y-2 text-sm text-destructive">
+                    <p>{translate('pos.promotionUnknown')}</p>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setPromotionId('')}
+                    >
+                      {translate('pos.removePromotion')}
+                    </Button>
+                  </div>
+                )}
+                {promotions.isError && (
+                  <p role="alert" className="text-sm text-destructive">
+                    {errorMessage(promotions.error)}{' '}
+                    <button type="button" onClick={() => void promotions.refetch()}>
+                      {translate('common.retry')}
                     </button>
-                  )
-                })}
-              </div>
+                  </p>
+                )}
+                {quote.isFetching && (
+                  <p role="status" className="text-sm">
+                    {translate('pos.loadingQuote')}
+                  </p>
+                )}
+                {quote.isError && (
+                  <p role="alert" className="text-sm text-destructive">
+                    {errorMessage(quote.error)}{' '}
+                    <button type="button" onClick={() => void quote.refetch()}>
+                      {translate('pos.retryQuote')}
+                    </button>
+                  </p>
+                )}
+                {quote.data && (
+                  <p className="border-t border-border pt-3 text-sm text-muted-foreground tabular-nums">
+                    {translate('pos.discount')} {formatPrice(quote.data.discountAmount)}
+                  </p>
+                )}
+              </fieldset>
+            )}
+            </div>
 
-              {/* Khối hiển thị tiền thừa / còn thiếu */}
-              <div
+            <div className="min-w-0 space-y-4 rounded-2xl border border-border bg-card p-3.5 sm:p-4">
+            {/* Tổng tiền cần thanh toán */}
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl bg-primary/10 px-4 py-3 text-primary dark:text-emerald-300">
+              <span className="text-sm font-semibold">{translate('pos.paymentTotal')}</span>
+              <span className="text-2xl font-bold tabular-nums">
+                {totalConfirmed ? formatPrice(payableTotal) : '—'}
+              </span>
+            </div>
+
+            {/* Bộ chọn phương thức thanh toán */}
+            <div role="group" aria-label={translate('pos.paymentMethod')} className="grid grid-cols-3 gap-1.5 rounded-xl bg-muted/40 p-1.5">
+              <button
+                type="button"
+                aria-pressed={method === 'CASH'}
+                onClick={() => {
+                  setMethod('CASH')
+                }}
+                disabled={
+                  !canDirect ||
+                  pending ||
+                  Boolean(activeInvoiceId) ||
+                  Boolean(submittedDirect) ||
+                  digitalUncertain
+                }
                 className={cn(
-                  'flex items-center justify-between rounded-xl border p-3.5 transition-all',
-                  tenderedEnough
-                    ? change > 0n
-                      ? 'border-emerald-200 bg-emerald-50/60 text-emerald-950'
-                      : 'border-border bg-muted/40 text-foreground'
-                    : 'border-amber-200 bg-amber-50/60 text-amber-950'
+                  'flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-lg border px-1 py-1.5 text-center text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 sm:flex-row sm:gap-1.5',
+                  method === 'CASH'
+                    ? 'border-primary bg-primary/10 text-primary shadow-xs ring-1 ring-primary'
+                    : 'border-border bg-card text-muted-foreground hover:bg-muted'
                 )}
               >
-                <div>
-                  <span className="block text-xs font-semibold text-muted-foreground">
-                    {tenderedEnough ? translate('pos.cashChange') : translate('pos.cashShort')}
-                  </span>
-                  <span
-                    className={cn(
-                      'text-xl font-bold tracking-tight tabular-nums',
-                      tenderedEnough
-                        ? change > 0n
-                          ? 'text-emerald-700'
-                          : 'text-foreground'
-                        : 'text-amber-700'
-                    )}
+                <DollarSign className="size-4 shrink-0" aria-hidden="true" />
+                {translate('pos.cash')}
+              </button>
+
+              <button
+                type="button"
+                aria-pressed={method === 'CARD'}
+                onClick={() => {
+                  setMethod('CARD')
+                }}
+                disabled={
+                  !canDirect ||
+                  pending ||
+                  Boolean(activeInvoiceId) ||
+                  Boolean(submittedDirect) ||
+                  digitalUncertain
+                }
+                className={cn(
+                  'flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-lg border px-1 py-1.5 text-center text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 sm:flex-row sm:gap-1.5',
+                  method === 'CARD'
+                    ? 'border-primary bg-primary/10 text-primary shadow-xs ring-1 ring-primary'
+                    : 'border-border bg-card text-muted-foreground hover:bg-muted'
+                )}
+              >
+                <CreditCard className="size-4 shrink-0" aria-hidden="true" />
+                {translate('pos.swipeCard')}
+              </button>
+
+              <button
+                type="button"
+                aria-pressed={method === 'DIGITAL'}
+                onClick={() => setMethod('DIGITAL')}
+                disabled={!canDigital || pending || Boolean(submittedDirect) || digitalUncertain}
+                className={cn(
+                  'flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-lg border px-1 py-1.5 text-center text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 sm:flex-row sm:gap-1.5',
+                  method === 'DIGITAL'
+                    ? 'border-primary bg-primary/10 text-primary shadow-xs ring-1 ring-primary'
+                    : 'border-border bg-card text-muted-foreground hover:bg-muted'
+                )}
+              >
+                <QrCode className="size-4 shrink-0" aria-hidden="true" />
+                {translate('pos.qr')}
+              </button>
+            </div>
+
+            {/* Nội dung Tab 1: Tiền mặt */}
+            {method === 'CASH' && (
+              <div className="space-y-3">
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="amountTenderedInput"
+                    className="block text-sm font-semibold text-foreground"
                   >
-                    {tenderedMinor === null
-                      ? translate('common.undetermined')
-                      : tenderedEnough
-                        ? formatPrice(decimalAmount(change))
-                        : formatPrice(decimalAmount(totalMinor - tenderedMinor))}
-                  </span>
+                    {translate('pos.cashInput')}
+                  </label>
+                  <Input
+                    id="amountTenderedInput"
+                    type="number"
+                    inputMode="decimal"
+                    min={payableTotal}
+                    step="0.01"
+                    value={tendered}
+                    disabled={pending || Boolean(submittedDirect)}
+                    onChange={(e) => setTendered(e.target.value)}
+                    className="h-12 text-xl font-semibold tabular-nums"
+                    required
+                  />
                 </div>
-                {tenderedEnough && change === 0n && (
-                  <Badge variant="success" className="font-bold">
-                    {translate('pos.enoughCash')}
-                  </Badge>
-                )}
-                {tenderedEnough && change > 0n && (
-                  <Badge
-                    variant="outline"
-                    className="border-emerald-300 bg-white font-bold text-emerald-700"
+
+                <div role="group" aria-label={translate('pos.quickCash')} className="flex flex-wrap gap-2">
+                  {quickDenominations.map((val) => {
+                    const isExact = val === totalMinor
+                    const isSelected = tenderedMinor === val
+                    const amount = decimalAmount(val)
+                    return (
+                      <Button
+                        key={String(val)}
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        aria-pressed={isSelected}
+                        onClick={() => setTendered(amount.replace(/\.00$/, ''))}
+                        disabled={pending || Boolean(submittedDirect) || !totalConfirmed}
+                        className={cn(
+                          'min-h-10 whitespace-normal tabular-nums',
+                          isSelected && 'border-primary bg-primary/10 font-semibold text-primary dark:text-emerald-300'
+                        )}
+                      >
+                        {isExact
+                          ? translate('pos.exactCash', { amount: formatPrice(amount) })
+                          : formatPrice(amount)}
+                      </Button>
+                    )
+                  })}
+                </div>
+
+                <div
+                  role="status"
+                  aria-atomic="true"
+                  className={cn(
+                    'flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border px-4 py-3',
+                    cashShort ? 'border-amber-500/35 bg-amber-500/10 text-amber-800 dark:text-amber-300'
+                      : totalConfirmed && change > 0n ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300'
+                        : 'border-border bg-muted/30 text-foreground'
+                  )}
+                >
+                  <span className="text-sm font-medium">{translate(cashShort ? 'pos.cashShort' : 'pos.cashChange')}</span>
+                  <strong className="text-2xl tabular-nums">
+                    {!totalConfirmed || tenderedMinor === null ? '—'
+                      : formatPrice(decimalAmount(cashShort ? totalMinor - tenderedMinor : change))}
+                  </strong>
+                </div>
+              </div>
+            )}
+
+            {/* Nội dung Tab 2: Quẹt thẻ POS */}
+            {method === 'CARD' && (
+              <div className="my-5 rounded-xl border border-border bg-muted/20 p-4 text-center space-y-2">
+                <CreditCard className="mx-auto h-8 w-8 text-primary" />
+                <p className="text-sm font-semibold text-foreground">
+                  {translate('pos.bankTerminal')}
+                </p>
+                <p className="text-xs text-muted-foreground">{translate('pos.cardConfirmInfo')}</p>
+              </div>
+            )}
+
+            {method === 'DIGITAL' && (
+              <div className="mt-4 space-y-4">
+                {activeInvoiceId ? (
+                  <PaymentGatewayPanel
+                    invoiceId={activeInvoiceId}
+                    onLockChange={setGatewayLocked}
+                    onPaid={(paid) => {
+                      if (completed.current) return
+                      completed.current = true
+                      setInvoice(paid)
+                      onCompleted(paid)
+                    }}
+                  />
+                ) : (
+                  <Button
+                    type="button"
+                    onClick={() => void handlePrepareDigitalPayment()}
+                    isLoading={pending}
+                    disabled={retryWait > 0 || (!quoteReady && !digitalUncertain)}
+                    className="w-full"
                   >
-                    {translate('pos.returnChange')} {formatPrice(decimalAmount(change))}
-                  </Badge>
-                )}
-                {!tenderedEnough && tenderedMinor !== null && (
-                  <Badge variant="warning" className="font-bold">
-                    {translate('pos.notEnoughCash')}
-                  </Badge>
+                    <QrCode size={16} aria-hidden="true" />
+                    {translate('pos.reviewBeforeQr')}
+                  </Button>
                 )}
               </div>
+            )}
             </div>
-          )}
+          </div>
 
-          {/* Nội dung Tab 2: Quẹt thẻ POS */}
-          {method === 'CARD' && (
-            <div className="my-5 rounded-xl border border-border bg-muted/20 p-4 text-center space-y-2">
-              <CreditCard className="mx-auto h-8 w-8 text-primary" />
-              <p className="text-sm font-semibold text-foreground">
-                {translate('pos.bankTerminal')}
-              </p>
-              <p className="text-xs text-muted-foreground">{translate('pos.cardConfirmInfo')}</p>
-            </div>
-          )}
-
-          {method === 'DIGITAL' && (
-            <div className="mt-4 space-y-4">
-              {activeInvoiceId ? (
-                <PaymentGatewayPanel
-                  invoiceId={activeInvoiceId}
-                  onLockChange={setGatewayLocked}
-                  onPaid={(paid) => {
-                    if (completed.current) return
-                    completed.current = true
-                    setInvoice(paid)
-                    onCompleted(paid)
-                  }}
-                />
-              ) : (
-                <Button
-                  type="button"
-                  onClick={() => void handlePrepareDigitalPayment()}
-                  isLoading={pending}
-                  disabled={retryWait > 0 || (!quoteReady && !digitalUncertain)}
-                  className="w-full"
-                >
-                  <QrCode size={16} aria-hidden="true" />
-                  {translate('pos.reviewBeforeQr')}
-                </Button>
-              )}
-            </div>
-          )}
-
-          <DialogFooter className="mt-6 gap-2">
+          <DialogFooter className="sticky bottom-0 z-10 mt-4 gap-2 bg-card py-3 sm:mt-5">
             <Button
               type="button"
               variant="outline"
               onClick={onClose}
               disabled={pending || Boolean(submittedDirect) || digitalUncertain || gatewayLocked}
-              className="flex-1 cursor-pointer"
+              className="min-h-11 sm:flex-none"
             >
               {translate('common.cancel')}
             </Button>
@@ -736,7 +695,7 @@ export function CheckoutModal({
                   pending ||
                   (!submittedDirect && (!quoteReady || !tenderedEnough))
                 }
-                className="flex-2 cursor-pointer font-bold"
+                className="min-h-11 whitespace-normal font-semibold sm:min-w-56"
               >
                 {submittedDirect ? translate('pos.reviewCash') : translate('pos.confirmCash')}
               </Button>
@@ -750,7 +709,7 @@ export function CheckoutModal({
                 disabled={
                   retryWait > 0 || !canDirect || pending || (!submittedDirect && !quoteReady)
                 }
-                className="flex-2 cursor-pointer font-bold"
+                className="min-h-11 whitespace-normal font-semibold sm:min-w-56"
               >
                 {submittedDirect ? translate('pos.reviewCard') : translate('pos.confirmCard')}
               </Button>

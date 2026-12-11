@@ -469,6 +469,16 @@ function PosSessionPage() {
   const unpaidItems = session.orderItems.filter(
     (item) => !item.isPaid && !item.invoiceId && item.serveStatus !== 'CANCELLED'
   )
+  const pendingInvoices = new Map(
+    session.orderItems.flatMap((item) =>
+      !item.isPaid && item.invoiceId && item.serveStatus !== 'CANCELLED'
+        ? [[item.invoiceId, item.invoice] as const]
+        : [],
+    ),
+  )
+  const unservedCount = session.orderItems.filter(
+    (item) => item.serveStatus !== 'CANCELLED' && item.serveStatus !== 'SERVED',
+  ).length
   const existingUnpaidTotal = unpaidItems.reduce(
     (sum, item) => sum + minorAmount(item.priceAtTime) * BigInt(item.quantity),
     0n
@@ -579,15 +589,11 @@ function PosSessionPage() {
               <RefreshCw size={16} aria-hidden="true" />{translate('pos.recoverCheckout')}
             </Button>
           )}
-          {session.orderItems.some((item) => !item.isPaid && item.invoiceId) &&
-            can('/invoices_read') && (
-              <Link
-                to="/staff/invoices"
-                className={buttonVariants({ variant: 'outline', size: 'sm' })}
-              >
-                {translate('pos.pendingInvoice')}
-              </Link>
-            )}
+          {!session.table && pendingInvoices.size > 0 && can('/invoices_read') && (
+            <Link to="/staff/invoices" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+              {translate('pos.pendingInvoice')}
+            </Link>
+          )}
           <PosSessionActions
             session={session}
             disabled={draftItems.length > 0 || orderWriteLocked || transferMutation.isPending}
@@ -640,6 +646,40 @@ function PosSessionPage() {
           )}
         </div>
       </div>
+
+      {session.table &&
+        !isCompleted &&
+        !isCancelled &&
+        (unservedCount > 0 || unpaidItems.length > 0 || pendingInvoices.size > 0) && (
+          <div className="space-y-2 rounded-md border border-border bg-muted/30 p-3 text-sm">
+            {unservedCount > 0 && <p>{translate('pos.releaseUnserved', { count: unservedCount })}</p>}
+            {unpaidItems.length > 0 && (
+              <p>{translate('pos.releaseUnbilled', { count: unpaidItems.length })}</p>
+            )}
+            {[...pendingInvoices].map(([invoiceId, invoice]) => {
+              const attempt = invoice?.paymentAttempts[0]
+              const label = invoice?.invoiceNumber ?? translate('pos.pendingInvoice')
+              return (
+                <div key={invoiceId} className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                  {can('/invoices_read') ? (
+                    <Link to={`/staff/invoices?invoiceId=${invoiceId}`} className="font-medium underline">
+                      {label}
+                    </Link>
+                  ) : (
+                    <span className="font-medium">{label}</span>
+                  )}
+                  <span className="text-muted-foreground">
+                    {invoice?.paymentStatus === 'PAID'
+                      ? translate('pos.releasePaymentMismatch')
+                      : attempt
+                        ? translate('pos.releaseReconcile', { provider: attempt.provider })
+                        : translate('pos.releaseUnpaidInvoice')}
+                  </span>
+                </div>
+              )
+            })}
+          </div>
+        )}
 
       {recoveryUnreadable && (
         <div role="alert" className="space-y-3 rounded-md border border-destructive/30 bg-destructive/5 p-4 text-sm">

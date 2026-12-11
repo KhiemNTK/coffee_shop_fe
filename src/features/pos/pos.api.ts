@@ -46,6 +46,11 @@ export const sessionItemSchema = z.object({
   serveStatus: z.enum(['PENDING', 'COOKING', 'READY', 'SERVED', 'CANCELLED']),
   isPaid: z.boolean(),
   invoiceId: z.string().nullable().optional(),
+  invoice: z.object({
+    invoiceNumber: z.string(),
+    paymentStatus: z.string(),
+    paymentAttempts: z.array(z.object({ provider: z.enum(['VNPAY', 'MOMO', 'PAYOS']) })),
+  }).nullish(),
   originalRemake: originalRemakeSchema.nullish(),
   replacementRemake: replacementRemakeSchema.nullish(),
   menuItem: z.object({
