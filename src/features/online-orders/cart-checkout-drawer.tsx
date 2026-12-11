@@ -1,5 +1,6 @@
+import { useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, Minus, Phone, Plus, ShoppingBag, Trash2, User, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Minus, Phone, Plus, RefreshCw, ShoppingBag, Trash2, TriangleAlert, User, X } from 'lucide-react'
 import { formatPrice, formatLineAmount } from '@/shared/lib/format'
 import { displayLocale } from '@/shared/i18n/index.js'
 import { formatStoreDateTime } from '@/shared/lib/store-time.js'
@@ -8,14 +9,13 @@ import { errorMessage } from '@/shared/api/client'
 import { Button, Dialog, Input, cn } from '@/shared/ui'
 import { Turnstile } from '@/features/auth/turnstile'
 import { ItemCustomizerModal } from './components/item-customizer-modal'
-import { BasketQuotePreview } from './components/basket-quote-preview'
 import { useCartCheckout } from './hooks/use-cart-checkout'
 import { OrderTotals } from './order-totals'
 import { Pagination } from '@/shared/ui/pagination'
 import type { CartCheckoutProps } from './online-orders.types'
 
 export function CartCheckoutDrawer({
-  cart, onClose, onUpdateQuantity, onRemoveItem, onAppendItems, onOrderCreated,
+  cart, showCartRecommendations, onClose, onUpdateQuantity, onRemoveItem, onAppendItems, onOrderCreated,
 }: CartCheckoutProps) {
   const {
     translate,
@@ -46,7 +46,10 @@ export function CartCheckoutDrawer({
     checkingQuote,
     errorRef,
     checkoutCart,
-    items,
+    basketQuote,
+    stockBlocked,
+    stockQuote,
+    refreshStock,
     activeQuote,
     voucher,
     subtotal,
@@ -69,7 +72,30 @@ export function CartCheckoutDrawer({
     submitMutation,
     handleSubmit,
     turnstileSiteKey,
-  } = useCartCheckout({ cart, onClose, onAppendItems, onOrderCreated })
+  } = useCartCheckout({ cart, showCartRecommendations, onClose, onAppendItems, onOrderCreated })
+  const cartItemsRef = useRef<HTMLElement>(null)
+  const checkoutBusy = submitMutation.isPending || reviewMutation.isPending || checkingQuote
+  const reviewingStockFailure = Boolean(review && stockBlocked)
+
+  useEffect(() => {
+    if (reviewingStockFailure) cartItemsRef.current?.scrollIntoView({ block: 'start' })
+  }, [reviewingStockFailure])
+
+  function editOrder() {
+    if (review) {
+      if (extras.length) onAppendItems(extras)
+      setReview(null)
+      setExtras([])
+      setTurnstileToken('')
+    }
+    setFormError(null)
+    requestAnimationFrame(() => {
+      const section = cartItemsRef.current
+      const target = section?.querySelector<HTMLElement>('[data-stock-limited]') ?? section
+      target?.scrollIntoView({ block: 'start' })
+      target?.focus({ preventScroll: true })
+    })
+  }
 
   return (
     <Dialog
@@ -187,106 +213,220 @@ export function CartCheckoutDrawer({
               </section>
             )}
             {/* Cart Items List */}
-            <div className="space-y-3">
-              {checkoutCart.map((item, index) => (
-                <div
-                  key={item.id}
-                  className="bg-muted border border-border rounded-lg p-3.5 space-y-2.5"
-                >
-                  <div className="flex items-start justify-between gap-2 min-w-0">
-                    <div className="min-w-0 flex-1">
-                      <h4
-                        className="break-words font-semibold text-sm text-foreground line-clamp-2 leading-snug"
-                        title={item.menuItem.name}
-                      >
-                        {item.menuItem.name}
-                      </h4>
-                      <p className="text-xs font-semibold text-foreground mt-0.5 tabular-nums">
-                        {formatPrice(
-                          activeQuote?.items[index]?.unitPrice ?? item.calculatedUnitPrice
-                        )}
-                      </p>
-                      {item.selectedOptionIds.length > 0 && (
-                        <p className="break-words text-xs text-muted-foreground line-clamp-2">
-                          {item.menuItem.optionGroups
-                            .flatMap((group) => group.options)
-                            .filter((option) => item.selectedOptionIds.includes(option.id))
-                            .map((option) => option.name)
-                            .join(', ')}
+            <section
+              ref={cartItemsRef}
+              tabIndex={-1}
+              aria-label={translate('takeaway.cart')}
+              className="scroll-mt-4 space-y-3 rounded-lg focus-visible:outline-2 focus-visible:outline-primary"
+            >
+              {stockBlocked && (
+                <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-3">
+                  <div role="alert" className="flex items-start gap-2 text-sm">
+                    <TriangleAlert className="mt-0.5 size-4 shrink-0 text-amber-700 dark:text-amber-300" aria-hidden="true" />
+                    <div className="space-y-1">
+                      <p className="font-semibold">{translate('takeaway.stockTitle')}</p>
+                      <p>{translate('takeaway.previewInsufficient')}</p>
+                    </div>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="ml-6 mt-2"
+                    disabled={checkoutBusy || basketQuote.isFetching}
+                    onClick={() => void refreshStock()}
+                  >
+                    <RefreshCw className={cn('size-3.5', basketQuote.isFetching && 'animate-spin motion-reduce:animate-none')} aria-hidden="true" />
+                    {translate('takeaway.stockRecheck')}
+                  </Button>
+                  {basketQuote.isError && <p role="status" className="ml-6 mt-2 text-xs text-muted-foreground">{translate('takeaway.previewUnavailable')}</p>}
+                </div>
+              )}
+              {checkoutCart.map((item, index) => {
+                const limit = stockQuote?.items[index]?.maxQuantity
+                const limited = stockBlocked && limit !== undefined && limit < item.quantity
+                return (
+                  <div
+                    key={item.id}
+                    data-stock-limited={limited ? '' : undefined}
+                    tabIndex={limited ? -1 : undefined}
+                    className={cn(
+                      'scroll-mt-4 space-y-2.5 rounded-lg border bg-muted p-3.5 focus-visible:outline-2 focus-visible:outline-primary',
+                      limited ? 'border-amber-500/50' : 'border-border',
+                    )}
+                  >
+                    <div className="flex items-start justify-between gap-2 min-w-0">
+                      <div className="min-w-0 flex-1">
+                        <h4
+                          className="break-words font-semibold text-sm text-foreground line-clamp-2 leading-snug"
+                          title={item.menuItem.name}
+                        >
+                          {item.menuItem.name}
+                        </h4>
+                        <p className="text-xs font-semibold text-foreground mt-0.5 tabular-nums">
+                          {formatPrice(
+                            activeQuote?.items[index]?.unitPrice ?? item.calculatedUnitPrice
+                          )}
                         </p>
+                        {item.selectedOptionIds.length > 0 && (
+                          <p className="break-words text-xs text-muted-foreground line-clamp-2">
+                            {item.menuItem.optionGroups
+                              .flatMap((group) => group.options)
+                              .filter((option) => item.selectedOptionIds.includes(option.id))
+                              .map((option) => option.name)
+                              .join(', ')}
+                          </p>
+                        )}
+                      </div>
+                      {!review && !(limited && limit === 0) && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => onRemoveItem(item.id)}
+                          disabled={Boolean(review) || reviewMutation.isPending}
+                          aria-label={`${translate('common.delete')} ${item.menuItem.name}`}
+                          className="h-11 w-11 p-0 shrink-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                          title={translate('takeaway.removeItem')}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
                       )}
                     </div>
-                    {!review && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => onRemoveItem(item.id)}
-                        disabled={Boolean(review) || reviewMutation.isPending}
-                        aria-label={`${translate('common.delete')} ${item.menuItem.name}`}
-                        className="h-11 w-11 p-0 shrink-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                        title={translate('takeaway.removeItem')}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
-                    )}
-                  </div>
 
-                  {item.note && (
-                    <p className="text-xs text-muted-foreground italic bg-card px-2 py-1 rounded border border-border break-words line-clamp-2">
-                      {translate('common.notePrefix')} {item.note}
-                    </p>
-                  )}
-
-                  <div className="flex items-center justify-between pt-1 gap-2">
-                    {!review ? (
-                      <div className="flex items-center gap-2 shrink-0">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => onUpdateQuantity(item.id, -1)}
-                          disabled={Boolean(review) || reviewMutation.isPending}
-                          aria-label={`${translate('common.decreaseQuantity')} ${item.menuItem.name}`}
-                          className="h-11 w-11 shrink-0 rounded p-0 bg-card"
-                        >
-                          <Minus className="h-3 w-3" />
-                        </Button>
-                        <span className="text-sm font-semibold min-w-5 text-center tabular-nums">
-                          {item.quantity}
-                        </span>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => onUpdateQuantity(item.id, 1)}
-                          disabled={
-                            Boolean(review) || reviewMutation.isPending || item.quantity >= 20
-                          }
-                          aria-label={`${translate('common.increaseQuantity')} ${item.menuItem.name}`}
-                          className="h-11 w-11 shrink-0 rounded p-0 bg-card"
-                        >
-                          <Plus className="h-3 w-3" />
-                        </Button>
+                    {limited && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-amber-500/10 px-2.5 py-1.5">
+                        <p className="text-xs font-semibold text-amber-900 dark:text-amber-200">
+                          {translate(limit === 0 ? 'takeaway.stockSoldOut' : 'takeaway.stockQuantity', { count: limit })}
+                        </p>
+                        {!review && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="min-h-9"
+                            disabled={checkoutBusy}
+                            onClick={() => limit === 0 ? onRemoveItem(item.id) : onUpdateQuantity(item.id, limit - item.quantity)}
+                          >
+                            {translate(limit === 0 ? 'takeaway.stockRemove' : 'takeaway.stockReduce', { count: limit })}
+                          </Button>
+                        )}
                       </div>
-                    ) : (
-                      <span className="text-sm shrink-0">
-                        {translate('takeaway.quantityPrefix')} {item.quantity}
+                    )}
+                    {item.note && (
+                      <p className="text-xs text-muted-foreground italic bg-card px-2 py-1 rounded border border-border break-words line-clamp-2">
+                        {translate('common.notePrefix')} {item.note}
+                      </p>
+                    )}
+
+                    <div className="flex items-center justify-between pt-1 gap-2">
+                      {!review ? (
+                        <div className="flex items-center gap-2 shrink-0">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => onUpdateQuantity(item.id, -1)}
+                            disabled={Boolean(review) || reviewMutation.isPending}
+                            aria-label={`${translate('common.decreaseQuantity')} ${item.menuItem.name}`}
+                            className="h-11 w-11 shrink-0 rounded p-0 bg-card"
+                          >
+                            <Minus className="h-3 w-3" />
+                          </Button>
+                          <span className="text-sm font-semibold min-w-5 text-center tabular-nums">
+                            {item.quantity}
+                          </span>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => onUpdateQuantity(item.id, 1)}
+                            disabled={
+                              Boolean(review) || reviewMutation.isPending || limited || item.quantity >= 20
+                            }
+                            aria-label={`${translate('common.increaseQuantity')} ${item.menuItem.name}`}
+                            className="h-11 w-11 shrink-0 rounded p-0 bg-card"
+                          >
+                            <Plus className="h-3 w-3" />
+                          </Button>
+                        </div>
+                      ) : (
+                        <span className="text-sm shrink-0">
+                          {translate('takeaway.quantityPrefix')} {item.quantity}
+                        </span>
+                      )}
+
+                      <span className="text-sm font-bold text-foreground tabular-nums shrink-0">
+                        {formatLineAmount(
+                          activeQuote?.items[index]?.unitPrice ?? item.calculatedUnitPrice,
+                          item.quantity
+                        )}
+                      </span>
+                    </div>
+                  </div>
+                )
+              })}
+              {!locked && !stockBlocked && basketQuote.isFetching && !basketQuote.data && (
+                <p role="status" className="text-xs text-muted-foreground">{translate('takeaway.previewChecking')}</p>
+              )}
+            </section>
+
+            {!stockBlocked && offers.isError && (
+              <p role="status" className="text-sm text-muted-foreground">
+                {translate('takeaway.recommendationsUnavailable')}
+              </p>
+            )}
+            {!locked && !stockBlocked &&
+              recommendations.some(
+                (item) => !checkoutCart.some((line) => line.menuItem.id === item.id)
+              ) && (
+                <section aria-label={translate('takeaway.addOn')} className="space-y-2">
+                  <h4 className="flex items-center gap-2 text-sm font-semibold">
+                    {translate('takeaway.addOn')}
+                    {offers.data?.source === 'GEMINI' && (
+                      <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">
+                        {translate('takeaway.geminiSource')}
                       </span>
                     )}
-
-                    <span className="text-sm font-bold text-foreground tabular-nums shrink-0">
-                      {formatLineAmount(
-                        activeQuote?.items[index]?.unitPrice ?? item.calculatedUnitPrice,
-                        item.quantity
-                      )}
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {!locked && <BasketQuotePreview items={items} />}
+                  </h4>
+                  {recommendations
+                    .filter(
+                      (item) => !checkoutCart.some((line) => line.menuItem.id === item.id)
+                    )
+                    .map((item) => (
+                      <div
+                        key={item.id}
+                        className="flex items-center justify-between gap-3 border-b border-border py-2"
+                      >
+                        <div className="min-w-0">
+                          <p className="break-words text-sm font-medium">{item.name}</p>
+                          {item.reason?.type === 'CO_PURCHASE' && (
+                            <p className="break-words text-xs text-muted-foreground">
+                              {translate('recommendation.reason.coPurchase', { item: item.reason.itemName })}
+                            </p>
+                          )}
+                          <p className="text-sm">{formatPrice(item.price)}</p>
+                        </div>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          aria-label={`${translate('common.add')} ${item.name}`}
+                          disabled={
+                            checkoutBusy ||
+                            offers.isFetching ||
+                            checkoutCart.length >= 20 ||
+                            checkoutCart.reduce((sum, line) => sum + line.quantity, 0) >= 50
+                          }
+                          onClick={() => setCustomizingItem(item)}
+                        >
+                          <Plus size={16} aria-hidden="true" />
+                          {translate('common.add')}
+                        </Button>
+                      </div>
+                    ))}
+                </section>
+              )}
 
             {/* Customer form */}
             {!review && (
@@ -520,64 +660,12 @@ export function CartCheckoutDrawer({
               </section>
             )}
 
-            {review && (
+            {review && !stockBlocked && (
               <section
                 aria-label={translate('takeaway.review')}
                 className="space-y-3 border-t border-border pt-4"
               >
                 <h3 className="text-base font-semibold">{translate('takeaway.review')}</h3>
-                {offers.isError && (
-                  <p role="status" className="text-sm text-muted-foreground">
-                    {translate('takeaway.recommendationsUnavailable')}
-                  </p>
-                )}
-                {!locked &&
-                  recommendations.some(
-                    (item) => !checkoutCart.some((line) => line.menuItem.id === item.id)
-                  ) && (
-                    <section aria-label={translate('takeaway.addOn')} className="space-y-2">
-                      <h4 className="flex items-center gap-2 text-sm font-semibold">
-                        {translate('takeaway.addOn')}
-                        {offers.data?.source === 'GEMINI' && (
-                          <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">
-                            {translate('takeaway.geminiSource')}
-                          </span>
-                        )}
-                      </h4>
-                      {recommendations
-                        .filter(
-                          (item) => !checkoutCart.some((line) => line.menuItem.id === item.id)
-                        )
-                        .map((item) => (
-                          <div
-                            key={item.id}
-                            className="flex items-center justify-between gap-3 border-b border-border py-2"
-                          >
-                            <div className="min-w-0">
-                              <p className="break-words text-sm font-medium">{item.name}</p>
-                              <p className="text-sm">{formatPrice(item.price)}</p>
-                            </div>
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              aria-label={`${translate('common.add')} ${item.name}`}
-                              disabled={
-                                submitMutation.isPending ||
-                                offers.isFetching ||
-                                checkingQuote ||
-                                checkoutCart.length >= 20 ||
-                                checkoutCart.reduce((sum, line) => sum + line.quantity, 0) >= 50
-                              }
-                              onClick={() => setCustomizingItem(item)}
-                            >
-                              <Plus size={16} aria-hidden="true" />
-                              {translate('common.add')}
-                            </Button>
-                          </div>
-                        ))}
-                    </section>
-                  )}
                 {extras.length > 0 && !locked && (
                   <div className="flex flex-wrap gap-2">
                     {extras.map((item) => (
@@ -602,12 +690,7 @@ export function CartCheckoutDrawer({
                     type="button"
                     variant="outline"
                     disabled={submitMutation.isPending || checkingQuote}
-                    onClick={() => {
-                      onAppendItems(extras)
-                      setReview(null)
-                      setExtras([])
-                      setFormError(null)
-                    }}
+                    onClick={editOrder}
                   >
                     <ArrowLeft size={16} aria-hidden="true" />
                     {translate('takeaway.edit')}
@@ -621,7 +704,7 @@ export function CartCheckoutDrawer({
               </section>
             )}
 
-            {turnstileSiteKey && review && (
+            {turnstileSiteKey && review && !stockBlocked && (
               <div className="pt-2">
                 <Turnstile
                   key={captchaAttempt}
@@ -631,7 +714,7 @@ export function CartCheckoutDrawer({
                 />
               </div>
             )}
-            {import.meta.env.PROD && !turnstileSiteKey && !recovering && (
+            {import.meta.env.PROD && !turnstileSiteKey && !recovering && !stockBlocked && (
               <p role="alert" className="text-sm text-destructive">
                 {translate('auth.verificationUnavailable')}
               </p>
@@ -662,7 +745,12 @@ export function CartCheckoutDrawer({
               </span>
             </div>}
 
-            <Button
+            {stockBlocked ? (
+              <Button type="button" size="lg" className="w-full font-bold" disabled={checkoutBusy} onClick={editOrder}>
+                <ArrowLeft size={16} aria-hidden="true" />
+                {translate('takeaway.stockEdit')}
+              </Button>
+            ) : <Button
               type="submit"
               size="lg"
               className="w-full font-bold"
@@ -688,10 +776,10 @@ export function CartCheckoutDrawer({
                     ? translate('takeaway.resend')
                     : translate('takeaway.submit')
                 : translate('takeaway.review')}
-            </Button>
-            <p className="text-[11px] text-muted-foreground text-center">
+            </Button>}
+            {!stockBlocked && <p className="text-center text-[11px] text-muted-foreground">
               {translate('takeaway.cashInfo')}
-            </p>
+            </p>}
           </div>
         </form>
         {customizingItem && (
@@ -707,7 +795,8 @@ export function CartCheckoutDrawer({
                 setCustomizingItem(null)
                 return
               }
-              setExtras((previous) => [...previous, item])
+              if (review) setExtras((previous) => [...previous, item])
+              else onAppendItems([item])
               setCustomizingItem(null)
             }}
           />

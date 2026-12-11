@@ -16,6 +16,7 @@ import {
 } from '../online-orders.api'
 import { cartSubtotal, type CartItem } from '../cart'
 import type { CartCheckoutProps } from '../online-orders.types'
+import { quoteMatchesBasket, useBasketQuote } from './use-basket-quote'
 
 const turnstileSiteKey = (import.meta.env.VITE_TURNSTILE_SITE_KEY as string | undefined)?.trim() ?? ''
 
@@ -23,8 +24,13 @@ function isCustomerQuote(quote: OnlineOrderQuote | CustomerOrderQuote): quote is
   return 'quoteFingerprint' in quote
 }
 
-export function useCartCheckout({ cart, onClose, onAppendItems, onOrderCreated }:
-  Pick<CartCheckoutProps, 'cart' | 'onClose' | 'onAppendItems' | 'onOrderCreated'>) {
+function isStockError(error: unknown) {
+  return error instanceof ApiError &&
+    (error.code === 'INSUFFICIENT_STOCK' || error.code === 'INVENTORY_INSUFFICIENT_STOCK')
+}
+
+export function useCartCheckout({ cart, showCartRecommendations, onClose, onAppendItems, onOrderCreated }:
+  Pick<CartCheckoutProps, 'cart' | 'showCartRecommendations' | 'onClose' | 'onAppendItems' | 'onOrderCreated'>) {
   const { t: translate } = useTranslation()
   const customer = useCustomer()
   const client = useQueryClient()
@@ -59,6 +65,7 @@ export function useCartCheckout({ cart, onClose, onAppendItems, onOrderCreated }
     basketKey: string; data: OnlineOrderQuote | CustomerOrderQuote
   } | null>(null)
   const [checkingQuote, setCheckingQuote] = useState(false)
+  const [stockFailure, setStockFailure] = useState<{ basketKey: string; quote: OnlineOrderQuote | null } | null>(null)
   // Reset account-bound drafts without changing an already frozen submission.
   if (draftCustomerId !== customerId) {
     setDraftCustomerId(customerId)
@@ -88,6 +95,21 @@ export function useCartCheckout({ cart, onClose, onAppendItems, onOrderCreated }
   const voucher = activeQuote && isCustomerQuote(activeQuote) ? activeQuote.voucher : null
   const locked = submittedPayload !== null
   const recovering = locked && !recoveryMissing
+  const basketQuote = useBasketQuote(items, !locked)
+  const currentStockFailure = stockFailure?.basketKey === basketKey ? stockFailure : null
+  const stockBlocked = !locked && Boolean(currentStockFailure || basketQuote.data?.canFulfill === false)
+  const stockQuote = currentStockFailure
+    ? currentStockFailure.quote
+    : basketQuote.data?.canFulfill === false ? basketQuote.data : null
+  const previewItemIds = [...new Set(cart.map((line) => line.menuItem.id))].sort()
+  const previewBasket = previewItemIds.join(',')
+  const canPreview = Boolean(showCartRecommendations && previewItemIds.length > 0 &&
+    previewItemIds.length <= 10 && !review && !locked)
+  const makePreview = () => ({ basket: previewBasket, requestId: canPreview ? globalThis.crypto?.randomUUID?.() : undefined })
+  const [preview, setPreview] = useState(makePreview)
+  const usedPreviewRequest = useRef<string>(undefined)
+  if (canPreview && preview.basket !== previewBasket) setPreview(makePreview)
+  const previewRequestId = canPreview && preview.basket === previewBasket ? preview.requestId : undefined
   const vouchers = useQuery({
     queryKey: ['customer', customerId, 'vouchers', 'checkout', voucherPage],
     queryFn: async ({ signal }) => {
@@ -108,14 +130,27 @@ export function useCartCheckout({ cart, onClose, onAppendItems, onOrderCreated }
       : await quoteOnlineOrder(payload.items)
     if ((payload.expectedCustomerId ?? '') !== currentCustomerId())
       throw new ApiError(409, 'CUSTOMER_SESSION_CHANGED')
-    if (data.items.length !== payload.items.length || data.items.some((line, index) =>
-      line.menuItemId !== payload.items[index]?.menuItemId || line.quantity !== payload.items[index]?.quantity))
+    if (!quoteMatchesBasket(data, payload.items))
       throw new ApiError(502, 'CLIENT_RESPONSE_INVALID')
     if (payload.voucherId && (!isCustomerQuote(data) || data.voucher?.voucherId !== payload.voucherId))
       throw new ApiError(409, 'VOUCHER_QUOTE_CHANGED', undefined,
         translate('onlineVoucher.checkoutUnavailable', { defaultValue: 'This voucher cannot be applied. Review your selection before submitting.' }))
-    if (!data.canFulfill) throw new ApiError(409, 'INSUFFICIENT_STOCK', undefined, translate('error.insufficientStock'))
     return data
+  }
+
+  function requireStock(data: OnlineOrderQuote) {
+    if (data.canFulfill) return
+    setStockFailure({ basketKey, quote: data })
+    throw new ApiError(409, 'INSUFFICIENT_STOCK')
+  }
+
+  async function refreshStock() {
+    if (flight.current || locked) return
+    const result = await basketQuote.refetch({ cancelRefetch: false })
+    if (result.isSuccess) {
+      if (review) setTurnstileToken('')
+      setStockFailure(current => current?.basketKey === basketKey ? null : current)
+    }
   }
 
   function selectVoucher(value: string) {
@@ -151,11 +186,21 @@ export function useCartCheckout({ cart, onClose, onAppendItems, onOrderCreated }
       if (payload.voucherId) {
         const data = await fetchQuote(payload)
         if (!isCustomerQuote(data)) throw new ApiError(502, 'CLIENT_RESPONSE_INVALID')
+        requireStock(data)
         setQuote({ basketKey, data })
         payload = { ...payload, maxSubtotal: data.subtotal, expectedTotal: data.totalAmount, quoteFingerprint: data.quoteFingerprint }
       }
       const pendingKey = await findPendingOnlineOrderKey(payload)
-      const clientRequestId = pendingKey ?? crypto.randomUUID()
+      if (!pendingKey && !payload.voucherId) {
+        const previewQuote = basketQuote.data && !basketQuote.isStale
+          ? basketQuote.data
+          : (await basketQuote.refetch({ cancelRefetch: false })).data
+        if (previewQuote) requireStock(previewQuote)
+      }
+      // Reuse the preview assignment once. Later checkout attempts get a fresh order key.
+      const reusePreview = !pendingKey && previewRequestId && usedPreviewRequest.current !== previewRequestId
+      const clientRequestId = pendingKey ?? (reusePreview ? previewRequestId : crypto.randomUUID())
+      if (reusePreview) usedPreviewRequest.current = previewRequestId
       return {
         payload: { ...payload, clientRequestId },
         allowRecommendations: !pendingKey,
@@ -173,21 +218,25 @@ export function useCartCheckout({ cart, onClose, onAppendItems, onOrderCreated }
         setRecoveryMissing(false)
       }
     },
-    onError: (error) => setFormError(error),
+    onError: (error) => {
+      if (!isStockError(error)) setFormError(error)
+    },
     onSettled: () => {
       flight.current = false
     },
   })
 
   const recommendationItemIds = [
-    ...new Set(review?.payload.items.map((item) => item.menuItemId) ?? []),
+    ...new Set(review?.payload.items.map((item) => item.menuItemId) ?? previewItemIds),
   ]
+  const recommendationRequestId = review?.payload.clientRequestId ?? previewRequestId
   const offers = useQuery({
-    queryKey: ['online-recommendations', review?.payload.clientRequestId],
-    queryFn: ({ signal }) =>
-      getOnlineRecommendations(review!.payload.clientRequestId!, recommendationItemIds, signal),
+    queryKey: ['online-recommendations', recommendationRequestId],
+    // Let the in-flight lookup finish so a drawer remount can reuse it.
+    queryFn: () => getOnlineRecommendations(recommendationRequestId!, recommendationItemIds),
     enabled: query =>
-      Boolean(review?.allowRecommendations) &&
+      Boolean(recommendationRequestId && (review?.allowRecommendations ?? canPreview)) &&
+      recommendationItemIds.length > 0 &&
       recommendationItemIds.length <= 10 &&
       !locked &&
       query.state.status !== 'error' &&
@@ -235,7 +284,9 @@ export function useCartCheckout({ cart, onClose, onAppendItems, onOrderCreated }
         (err.status === 401 || err.code === 'CUSTOMER_SESSION_CHANGED')
       )
         void client.invalidateQueries({ queryKey: customerKey })
-      setFormError(err)
+      const blockedByStock = !uncertain.current && isStockError(err)
+      if (blockedByStock) setStockFailure({ basketKey, quote: null })
+      else setFormError(err)
       if (
         !uncertain.current &&
         err instanceof ApiError &&
@@ -245,7 +296,7 @@ export function useCartCheckout({ cart, onClose, onAppendItems, onOrderCreated }
         err.status !== 429
       ) {
         setSubmittedPayload(null)
-        setReview(null)
+        if (!blockedByStock) setReview(null)
       }
       else uncertain.current = true
     },
@@ -258,7 +309,7 @@ export function useCartCheckout({ cart, onClose, onAppendItems, onOrderCreated }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
-    if (retryWait || flight.current) return
+    if (retryWait || flight.current || stockBlocked) return
     setFormError(null)
     if (customer.isPending || customer.isError) {
       setFormError(translate('customer.checkSession'))
@@ -291,6 +342,7 @@ export function useCartCheckout({ cart, onClose, onAppendItems, onOrderCreated }
         if (!uncertain.current) {
           setCheckingQuote(true)
           const currentQuote = await fetchQuote(payload)
+          requireStock(currentQuote)
           setQuote({ basketKey, data: currentQuote })
           const pricesChanged = currentQuote.items.some(
             (line, index) =>
@@ -317,7 +369,10 @@ export function useCartCheckout({ cart, onClose, onAppendItems, onOrderCreated }
             payload = { ...payload, expectedTotal: currentQuote.totalAmount, quoteFingerprint: currentQuote.quoteFingerprint }
         }
       } catch (error) {
-        setFormError(error)
+        if (isStockError(error)) {
+          setTurnstileToken('')
+          setCaptchaAttempt((value) => value + 1)
+        } else setFormError(error)
         flight.current = false
         return
       } finally {
@@ -411,7 +466,10 @@ export function useCartCheckout({ cart, onClose, onAppendItems, onOrderCreated }
     checkingQuote,
     errorRef,
     checkoutCart,
-    items,
+    basketQuote,
+    stockBlocked,
+    stockQuote,
+    refreshStock,
     activeQuote,
     subtotal,
     total,

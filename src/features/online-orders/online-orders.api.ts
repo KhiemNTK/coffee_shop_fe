@@ -83,6 +83,7 @@ const onlineQuoteSchema = z.object({
     quantity: z.number().int().positive(),
     unitPrice: moneySchema,
     selectedOptions: selectedOptionsSchema,
+    maxQuantity: z.number().int().min(0).max(20).optional(),
   })).min(1).max(20),
 })
 export type OnlineOrderQuote = z.infer<typeof onlineQuoteSchema>
