@@ -321,15 +321,37 @@ body:has(.staff-workspace) > dialog [data-badge] {
   align-items: center;
   gap: 6px;
 }
+.admin-toolbar.menu-items-filters {
+  display: grid;
+  align-items: start;
+  gap: 16px;
+}
+.menu-items-filters select {
+  height: 40px;
+  padding-block: 0;
+  padding-inline: 12px;
+}
 .admin-catalog-filter > [role='group'] {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 8px;
+}
+.admin-catalog-filter > [role='group'] > * {
+  margin-block: 0;
 }
 .admin-catalog-filter > [role='group'] > label,
 .admin-catalog-filter > [role='group'] > p,
 .admin-catalog-filter > [role='group'] > div {
   grid-column: 1 / -1;
+}
+@container (min-width: 30rem) {
+  .admin-catalog-filter > [role='group'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (min-width: 54rem) {
+  .admin-toolbar.menu-items-filters {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(10rem, 0.55fr);
+  }
 }
 .admin-page input:not([type='checkbox']):not([type='radio']),
 .admin-page select {

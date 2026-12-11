@@ -6,6 +6,7 @@ import {
   LayoutGrid,
   Leaf,
   Package,
+  Pizza,
   Sparkles,
 } from 'lucide-react'
 import { cn } from '@/shared/ui/utils'
@@ -16,6 +17,7 @@ const categoryIcons: Record<string, typeof Coffee> = {
   'trà sữa': CupSoda,
   'trà trái cây': Leaf,
   matcha: Sparkles,
+  pizza: Pizza,
   'bánh ngọt': CakeSlice,
   combo: Package,
   'đồ uống lạnh': CupSoda,

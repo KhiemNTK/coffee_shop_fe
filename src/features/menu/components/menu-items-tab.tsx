@@ -50,27 +50,29 @@ export function MenuItemsTab({
   onDeleteClick,
 }: MenuItemsTabProps) {
   return (
-    <div className="space-y-4">
-      <section aria-label="Bộ lọc thực đơn" className="admin-toolbar !items-end">
-        <div className="relative min-w-0 flex-1 basis-64">
-          <Search
-            size={16}
-            aria-hidden="true"
-            className="absolute left-3 top-3 text-muted-foreground"
-          />
-          <Input
-            placeholder="Tìm kiếm theo tên món..."
-            aria-label="Tìm tên món"
-            maxLength={120}
-            value={keyword}
-            onChange={(event) => {
-              onKeywordChange(event.target.value)
-              onPageChange(1)
-            }}
-            className="pl-9"
-          />
-        </div>
-        <div className="admin-catalog-filter min-w-0 flex-1 basis-64">
+    <div className="@container space-y-4">
+      <section aria-label="Bộ lọc thực đơn" className="admin-toolbar menu-items-filters">
+        <label className="grid min-w-0 gap-2 text-sm font-medium">
+          <span>Tìm tên món</span>
+          <span className="relative block">
+            <Search
+              size={16}
+              aria-hidden="true"
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+            />
+            <Input
+              placeholder="Tìm kiếm theo tên món..."
+              maxLength={120}
+              value={keyword}
+              onChange={(event) => {
+                onKeywordChange(event.target.value)
+                onPageChange(1)
+              }}
+              className="pl-9"
+            />
+          </span>
+        </label>
+        <div className="admin-catalog-filter min-w-0">
           <CatalogPicker
             employeeId={employeeId}
             resource="category"
@@ -83,8 +85,8 @@ export function MenuItemsTab({
             }}
           />
         </div>
-        <label className="min-w-0 space-y-2 text-sm font-medium">
-          Trạng thái bán
+        <label className="grid min-w-0 gap-2 text-sm font-medium">
+          <span>Trạng thái bán</span>
           <select
             className="block w-full rounded-md border border-input bg-card px-3 text-sm"
             value={availabilityFilter}
