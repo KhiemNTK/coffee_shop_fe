@@ -22,7 +22,7 @@ import { getPendingOnlineOrders, onlineOrderKeys } from '../online-orders/online
 import { operationsApi } from '../operations/operations.api'
 import { errorMessage } from '@/shared/api/client'
 import { formatStoreDateTime } from '@/shared/lib/store-time'
-import { Badge, Button, Card, CardContent } from '@/shared/ui'
+import { Badge, Button } from '@/shared/ui'
 import { cn } from '@/shared/ui/utils'
 
 type ReadState = Pick<
@@ -34,24 +34,21 @@ function WorkSection({
   title,
   query,
   children,
-  className,
+  action,
 }: {
   title: string
   query: ReadState
   children: ReactNode
-  className?: string
+  action: { to: string; label: string }
 }) {
   const { t: translate } = useTranslation()
   return (
     <section
       aria-label={title}
-      className={cn(
-        'rounded-[16px] border border-border/80 bg-card p-5 sm:p-6 shadow-xs flex flex-col justify-between transition-all hover:border-primary/30',
-        className,
-      )}
+      className="flex min-w-0 flex-col rounded-2xl border border-border bg-card p-4 shadow-xs sm:p-5"
     >
-      <header className="flex items-center justify-between gap-2 border-b border-border/60 pb-3 mb-3">
-        <h2 className="text-sm font-bold uppercase tracking-wider text-muted-foreground truncate">
+      <header className="mb-3 flex min-h-10 items-start justify-between gap-2 border-b border-border pb-2">
+        <h2 className="min-w-0 break-words pt-1 text-sm font-semibold leading-snug text-foreground">
           {title}
         </h2>
         <Button
@@ -61,7 +58,7 @@ function WorkSection({
           aria-label={`${translate('common.refresh')} ${title}`}
           disabled={query.isFetching}
           onClick={() => void query.refetch()}
-          className="h-7 w-7 text-muted-foreground hover:text-foreground cursor-pointer shrink-0"
+          className="size-9 shrink-0 text-muted-foreground hover:text-foreground"
         >
           <RefreshCw className={cn('h-3.5 w-3.5', query.isFetching && 'animate-spin')} aria-hidden="true" />
         </Button>
@@ -81,14 +78,16 @@ function WorkSection({
         )}
       </div>
 
-      {!query.isPending && !query.isError && (
-        <div className="mt-4 pt-2.5 border-t border-border/40 flex items-center justify-between text-[11px] text-muted-foreground">
-          <span>{translate('common.update')}</span>
-          <span className="tabular-nums font-mono">
-            {formatStoreDateTime(new Date(query.dataUpdatedAt).toISOString())}
-          </span>
-        </div>
-      )}
+      <footer className="mt-3 border-t border-border pt-2">
+        <Link to={action.to} className="inline-flex min-h-10 items-center gap-2 rounded-md text-sm font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary dark:text-foreground">
+          {action.label}<ArrowRight className="size-4 shrink-0" aria-hidden="true" />
+        </Link>
+        {!query.isPending && !query.isError && (
+          <p className="text-xs leading-relaxed text-muted-foreground tabular-nums">
+            {translate('common.update')} · {formatStoreDateTime(new Date(query.dataUpdatedAt).toISOString())}
+          </p>
+        )}
+      </footer>
     </section>
   )
 }
@@ -153,28 +152,24 @@ export default function StaffHome() {
   ].filter(({ allowed }) => allowed)
   const operationalError = operationalQueries.some(({ query }) => query.isError)
   const operationalReady = operationalQueries.length > 0
-    && operationalQueries.every(({ query }) => query.isSuccess && !query.isFetching)
+    && operationalQueries.every(({ query }) => query.isSuccess)
 
   // Attention strip signals
   const hasUrgentIssues =
     overdueKitchenTickets > 0 || totalExceptions > 0 || (canOpenShift && isShiftClosed)
 
   return (
-    <div className="space-y-6 pb-12 font-sans">
+    <div className="@container mx-auto max-w-[100rem] min-w-0 space-y-5 pb-10">
       {/* 1. Page Header (SaaS Standard) */}
-      <header className="rounded-2xl border border-border/80 bg-card p-5 sm:p-6 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex items-center gap-3.5">
+      <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-card p-4 shadow-xs sm:p-5">
+        <div className="flex min-w-0 items-center gap-3">
           <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground font-extrabold text-lg shadow-sm">
             {employee.fullName.slice(0, 2).toUpperCase()}
           </div>
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-xl sm:text-2xl font-extrabold text-foreground tracking-tight break-words">
-                {employee.fullName}
-              </h1>
-              <Badge variant="secondary" className="bg-primary/10 text-primary font-bold text-xs">
-                {employee.position?.name ?? translate('common.staff')}
-              </Badge>
+          <div className="min-w-0">
+            <h1 className="break-words text-xl font-bold tracking-tight text-foreground sm:text-2xl">{translate('nav.workdesk')}</h1>
+            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+              <span className="break-words">{employee.fullName}</span>
               {authorization.roleNames.map((role) => (
                 <span
                   key={role}
@@ -184,19 +179,16 @@ export default function StaffHome() {
                 </span>
               ))}
             </div>
-            <p className="mt-1 text-xs sm:text-sm text-muted-foreground">
-              Bàn làm việc · Tổng quan vận hành theo thời gian thực
-            </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0 self-start md:self-auto">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="outline"
             size="sm"
             onClick={handleRefreshAll}
             disabled={isRefreshingAll}
-            className="gap-1.5 h-9 text-xs font-semibold rounded-xl cursor-pointer"
+            className="min-h-10 gap-1.5 font-semibold"
             title="Làm mới toàn bộ chỉ số vận hành"
           >
             <RefreshCw className={cn('h-3.5 w-3.5', isRefreshingAll && 'animate-spin')} />
@@ -205,7 +197,7 @@ export default function StaffHome() {
 
           <Link
             to="/staff/account"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-border/80 bg-card px-3.5 py-2 text-xs font-semibold text-foreground hover:bg-muted transition-colors h-9"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-border bg-card px-3.5 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary"
           >
             <UserRound className="h-3.5 w-3.5 text-muted-foreground" />
             <span>{translate('auth.myAccount')}</span>
@@ -246,7 +238,7 @@ export default function StaffHome() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2">
             {overdueKitchenTickets > 0 && can('/kitchen-tickets_read') && (
               <Link
                 to="/staff/kitchen"
@@ -270,10 +262,10 @@ export default function StaffHome() {
       )}
 
       {/* 3. 4-Column KPI Grid (First Viewport Operational Signals) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      {operationalQueries.length > 0 && <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-4">
         {/* KPI 1: Ca thu ngân */}
-        {can('/cashier-shifts_current') ? (
-          <WorkSection title={translate('auth.myShift')} query={shift}>
+        {can('/cashier-shifts_current') && (
+          <WorkSection title={translate('auth.myShift')} query={shift} action={{ to: '/staff/shifts', label: translate('auth.openShiftWork') }}>
             {shift.data ? (
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
@@ -285,17 +277,10 @@ export default function StaffHome() {
                 </div>
                 <div>
                   <p className="text-xs text-muted-foreground">{translate('auth.fund')}</p>
-                  <p className="text-base font-bold text-foreground truncate" title={shift.data.fund?.name}>
+                  <p className="break-words text-base font-bold text-foreground">
                     {shift.data.fund?.name ?? translate('common.unavailable')}
                   </p>
                 </div>
-                <Link
-                  to="/staff/shifts"
-                  className="inline-flex items-center gap-1.5 text-xs font-bold text-primary hover:underline pt-1"
-                >
-                  <span>{translate('auth.openShiftWork')}</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
               </div>
             ) : (
               <div className="space-y-3">
@@ -309,30 +294,14 @@ export default function StaffHome() {
                 <p className="text-xs text-muted-foreground leading-relaxed">
                   {translate('auth.noOpenShift')}
                 </p>
-                <Link
-                  to="/staff/shifts"
-                  className="inline-flex items-center gap-1.5 text-xs font-bold text-primary hover:underline pt-1"
-                >
-                  <span>{translate('auth.openShiftWork')}</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
               </div>
             )}
           </WorkSection>
-        ) : (
-          <Card className="rounded-[16px] border border-border/80 bg-card p-5 opacity-70">
-            <CardContent className="p-0">
-              <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                Ca thu ngân
-              </span>
-              <p className="text-xs text-muted-foreground mt-3">Không có quyền truy cập ca.</p>
-            </CardContent>
-          </Card>
         )}
 
         {/* KPI 2: Đơn mang đi */}
-        {can('/online-orders_read') ? (
-          <WorkSection title={translate('auth.pendingTakeaway')} query={pending}>
+        {can('/online-orders_read') && (
+          <WorkSection title={translate('auth.pendingTakeaway')} query={pending} action={{ to: '/staff/online-orders?tab=pending', label: translate('auth.acceptOrders') }}>
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-3xl font-extrabold text-foreground tabular-nums">
@@ -343,29 +312,13 @@ export default function StaffHome() {
                 </div>
               </div>
               <p className="text-xs text-muted-foreground font-medium">Đơn đang chờ tiếp nhận</p>
-              <Link
-                to="/staff/online-orders?tab=pending"
-                className="inline-flex items-center gap-1.5 text-xs font-bold text-primary hover:underline pt-1"
-              >
-                <span>{translate('auth.acceptOrders')}</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
             </div>
           </WorkSection>
-        ) : (
-          <Card className="rounded-[16px] border border-border/80 bg-card p-5 opacity-70">
-            <CardContent className="p-0">
-              <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                Đơn mang đi
-              </span>
-              <p className="text-xs text-muted-foreground mt-3">Không có quyền xem đơn online.</p>
-            </CardContent>
-          </Card>
         )}
 
         {/* KPI 3: Bếp & Pha chế */}
-        {can('/kitchen-tickets_read') ? (
-          <WorkSection title={translate('auth.kitchenLoad')} query={kitchen}>
+        {can('/kitchen-tickets_read') && (
+          <WorkSection title={translate('auth.kitchenLoad')} query={kitchen} action={{ to: '/staff/kitchen', label: translate('nav.kitchen') }}>
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-3xl font-extrabold text-foreground tabular-nums">
@@ -375,7 +328,7 @@ export default function StaffHome() {
                   <ChefHat className="h-5 w-5" />
                 </div>
               </div>
-              <div className="flex items-center gap-2 text-xs">
+              <div className="flex flex-wrap items-center gap-2 text-xs">
                 <span className="text-muted-foreground">Phiếu đang chế biến</span>
                 {overdueKitchenTickets > 0 && (
                   <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-[11px] font-bold text-destructive">
@@ -383,29 +336,13 @@ export default function StaffHome() {
                   </span>
                 )}
               </div>
-              <Link
-                to="/staff/kitchen"
-                className="inline-flex items-center gap-1.5 text-xs font-bold text-primary hover:underline pt-1"
-              >
-                <span>Mở màn hình KDS</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
             </div>
           </WorkSection>
-        ) : (
-          <Card className="rounded-[16px] border border-border/80 bg-card p-5 opacity-70">
-            <CardContent className="p-0">
-              <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                Bếp & Pha chế
-              </span>
-              <p className="text-xs text-muted-foreground mt-3">Không có quyền xem bếp.</p>
-            </CardContent>
-          </Card>
         )}
 
         {/* KPI 4: Việc cần quản lý xử lý */}
-        {can('/management-exceptions_read') ? (
-          <WorkSection title={translate('auth.managerTasks')} query={exceptions}>
+        {can('/management-exceptions_read') && (
+          <WorkSection title={translate('auth.managerTasks')} query={exceptions} action={{ to: '/staff/operations', label: translate('auth.openOperations') }}>
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-3xl font-extrabold text-foreground tabular-nums">
@@ -416,43 +353,24 @@ export default function StaffHome() {
                 </div>
               </div>
               <p className="text-xs text-muted-foreground font-medium">Sự cố & Ngoại lệ cần duyệt</p>
-              <Link
-                to="/staff/operations"
-                className="inline-flex items-center gap-1.5 text-xs font-bold text-primary hover:underline pt-1"
-              >
-                <span>{translate('auth.openOperations')}</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
             </div>
           </WorkSection>
-        ) : (
-          <Card className="rounded-[16px] border border-border/80 bg-card p-5 opacity-70">
-            <CardContent className="p-0">
-              <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                Việc quản lý
-              </span>
-              <p className="text-xs text-muted-foreground mt-3">Không có quyền xem quản lý.</p>
-            </CardContent>
-          </Card>
         )}
-      </div>
+      </div>}
 
       {/* 4. 2-Column Operational Panels (7/5 Split on Desktop) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div className={cn('grid min-w-0 items-start gap-4', can('/kitchen-tickets_read') && '@min-[55rem]:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]')}>
         {/* Left Column (7 cols): Việc cần xử lý / Priority Action Queue */}
-        <div className="lg:col-span-7 space-y-4">
+        <div className="min-w-0">
           <div className="rounded-2xl border border-border/80 bg-card p-5 sm:p-6 shadow-xs">
-            <div className="flex items-center justify-between border-b border-border/60 pb-3 mb-4">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
               <div>
-                <h3 className="text-base font-extrabold text-foreground">Hàng đợi việc cần xử lý</h3>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  Tập hợp các sự cố và nhiệm vụ vận hành cần giải quyết ngay
-                </p>
+                <h2 className="text-base font-semibold text-foreground">Việc cần xử lý</h2>
               </div>
               {can('/management-exceptions_read') && (
                 <Link
                   to="/staff/operations"
-                  className="text-xs font-bold text-primary hover:underline flex items-center gap-1"
+                  className="flex min-h-10 items-center gap-1 text-sm font-semibold text-primary hover:underline dark:text-foreground"
                 >
                   <span>Xem tất cả</span>
                   <span>&rarr;</span>
@@ -463,13 +381,13 @@ export default function StaffHome() {
             <div className="space-y-2.5">
               {/* Overdue kitchen tickets banner item */}
               {overdueKitchenTickets > 0 && can('/kitchen-tickets_read') && (
-                <div className="flex items-center justify-between rounded-xl border border-destructive/20 bg-destructive/5 p-3.5 transition-colors">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/20 bg-destructive/5 p-3.5">
                   <div className="flex items-center gap-3 min-w-0">
                     <span className="rounded-full bg-destructive/20 px-2 py-0.5 text-[11px] font-bold text-destructive shrink-0">
                       Quá hạn
                     </span>
                     <div className="min-w-0">
-                      <p className="text-xs sm:text-sm font-bold text-foreground truncate">
+                      <p className="break-words text-sm font-semibold text-foreground">
                         {overdueKitchenTickets} phiếu chế biến trễ thời gian cam kết
                       </p>
                       <p className="text-[11px] text-muted-foreground">Ưu tiên hoàn tất cho khách tại quầy & giao đi</p>
@@ -486,13 +404,13 @@ export default function StaffHome() {
 
               {/* Unopened cashier shift item */}
               {isShiftClosed && canOpenShift && (
-                <div className="flex items-center justify-between rounded-xl border border-amber-300 bg-amber-50/50 p-3.5 transition-colors">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/40 bg-amber-50/50 p-3.5 dark:bg-amber-950/25">
                   <div className="flex items-center gap-3 min-w-0">
                     <span className="rounded-full bg-amber-200 px-2 py-0.5 text-[11px] font-bold text-amber-900 shrink-0">
                       Chờ mở ca
                     </span>
                     <div className="min-w-0">
-                      <p className="text-xs sm:text-sm font-bold text-foreground truncate">
+                      <p className="break-words text-sm font-semibold text-foreground">
                         {translate('auth.noOpenShift')}
                       </p>
                       <p className="text-[11px] text-muted-foreground">{translate('auth.shiftRequiredSelf')}</p>
@@ -509,13 +427,13 @@ export default function StaffHome() {
 
               {/* Pending online orders item */}
               {(pending.data?.totalItems ?? 0) > 0 && can('/online-orders_read') && (
-                <div className="flex items-center justify-between rounded-xl border border-border/80 bg-muted/30 p-3.5 transition-colors">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-muted/30 p-3.5">
                   <div className="flex items-center gap-3 min-w-0">
                     <span className="rounded-full bg-primary/20 px-2 py-0.5 text-[11px] font-bold text-primary shrink-0">
                       Đơn online
                     </span>
                     <div className="min-w-0">
-                      <p className="text-xs sm:text-sm font-bold text-foreground truncate">
+                      <p className="break-words text-sm font-semibold text-foreground">
                         {pending.data?.totalItems} đơn hàng mang đi cần duyệt
                       </p>
                       <p className="text-[11px] text-muted-foreground">Kiểm tra nguyên liệu và xác nhận thời gian nhận món</p>
@@ -530,6 +448,16 @@ export default function StaffHome() {
                 </div>
               )}
 
+              {totalExceptions > 0 && can('/management-exceptions_read') && (
+                <Link to="/staff/operations" className="flex min-h-12 flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-muted/30 p-3.5 transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary">
+                  <span className="flex min-w-0 items-center gap-3 text-sm font-semibold">
+                    <Activity className="size-5 shrink-0 text-primary" aria-hidden="true" />
+                    {translate('workdesk.managementPending', { count: totalExceptions })}
+                  </span>
+                  <ArrowRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                </Link>
+              )}
+
               {/* Zero incidents empty state */}
               {!operationalReady && (
                 <p role={operationalError ? 'alert' : 'status'} className={cn('p-4 text-sm', operationalError ? 'text-destructive' : 'text-muted-foreground')}>
@@ -539,8 +467,7 @@ export default function StaffHome() {
               {operationalReady && !overdueKitchenTickets && !totalExceptions && !(canOpenShift && isShiftClosed) && (pending.data?.totalItems ?? 0) === 0 && (
                 <div className="text-center py-8 px-4 rounded-xl border border-dashed border-border/80">
                   <CheckCircle2 className="mx-auto h-8 w-8 text-emerald-600 mb-2" />
-                  <p className="text-sm font-bold text-foreground">Mọi vận hành đang trơn tru</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">
+                  <p className="text-sm font-medium text-foreground">
                     {translate('workdesk.noIssues')}
                   </p>
                 </div>
@@ -550,36 +477,35 @@ export default function StaffHome() {
         </div>
 
         {/* Right Column (5 cols): Vận hành chi tiết theo trạm & ca */}
-        <div className="lg:col-span-5 space-y-4">
+        {can('/kitchen-tickets_read') && <div className="min-w-0">
           <div className="rounded-2xl border border-border/80 bg-card p-5 sm:p-6 shadow-xs space-y-4">
             <div className="border-b border-border/60 pb-3">
-              <h3 className="text-base font-extrabold text-foreground">Tải lượng bếp theo trạm</h3>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Số lượng phiếu đang chuẩn bị tại từng vị trí pha chế
-              </p>
+              <h2 className="text-base font-semibold text-foreground">Tải lượng bếp theo trạm</h2>
             </div>
 
-            {can('/kitchen-tickets_read') ? (
-              kitchen.isError ? (
+            {kitchen.isError ? (
                 <p role="alert" className="text-sm text-destructive">{errorMessage(kitchen.error)}</p>
               ) : kitchen.isPending ? (
                 <p role="status" className="text-sm text-muted-foreground">{translate('common.loadingPlain')}</p>
               ) : kitchen.data?.stations && kitchen.data.stations.length > 0 ? (
                 <ul className="divide-y divide-border/60 text-xs sm:text-sm">
-                  {kitchen.data.stations.map((station) => (
+                  {[...kitchen.data.stations].sort((a, b) =>
+                    b.overdueTicketCount - a.overdueTicketCount || b.openTicketCount - a.openTicketCount
+                  ).map((station) => (
                     <li key={station.stationId}>
                       <Link
                         to={'/staff/kitchen?stationId=' + station.stationId}
-                        className="flex items-center justify-between gap-3 py-2.5 px-2 rounded-xl hover:bg-muted/60 transition-colors group"
+                        className="group flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg px-2 py-2.5 transition-colors hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-primary"
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
                           <ChefHat className="h-4 w-4 text-primary shrink-0" />
-                          <span className="font-semibold text-foreground group-hover:text-primary transition-colors truncate">
+                          <span className="break-words font-medium text-foreground transition-colors group-hover:text-primary">
                             {station.stationName}
                           </span>
                         </div>
-                        <span className="shrink-0 font-bold tabular-nums text-foreground">
-                          {station.openTicketCount} phiếu · {station.overdueTicketCount} trễ
+                        <span className="flex flex-wrap items-center gap-1.5 font-semibold tabular-nums">
+                          <span>{station.openTicketCount} phiếu</span>
+                          {station.overdueTicketCount > 0 && <Badge variant="destructive">{station.overdueTicketCount} trễ</Badge>}
                         </span>
                       </Link>
                     </li>
@@ -589,14 +515,9 @@ export default function StaffHome() {
                 <p className="text-xs text-muted-foreground py-3 text-center">
                   Không có trạm pha chế nào đang hoạt động.
                 </p>
-              )
-            ) : (
-              <p className="text-xs text-muted-foreground py-2">
-                Không có quyền xem chi tiết tải lượng bếp.
-              </p>
-            )}
+              )}
           </div>
-        </div>
+        </div>}
       </div>
 
       {/* 5. Quick Actions / Shortcuts (Compact & Accessible) */}
@@ -604,11 +525,8 @@ export default function StaffHome() {
         <div className="flex items-center justify-between border-b border-border/60 pb-3">
           <div>
             <h2 id="staff-workdesk" className="text-base font-extrabold text-foreground">
-              {translate('nav.workdesk')}
+              {translate('workdesk.shortcuts')}
             </h2>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Lối tắt điều hướng nhanh tới các phân hệ nghiệp vụ theo quyền được cấp
-            </p>
           </div>
           <span className="text-xs font-semibold text-muted-foreground">
             {destinations.length} phân hệ khả dụng
@@ -621,12 +539,12 @@ export default function StaffHome() {
               <Link
                 key={destination.path}
                 to={'/staff/' + destination.path}
-                className="flex flex-col items-center justify-center p-3.5 rounded-xl border border-border/80 bg-card hover:border-primary/50 hover:bg-primary/5 text-center transition-all group cursor-pointer shadow-2xs"
+                className="group flex min-w-0 items-center gap-2.5 rounded-xl border border-border bg-card p-2.5 transition-colors hover:border-primary/50 hover:bg-primary/5 focus-visible:outline-2 focus-visible:outline-primary"
               >
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary group-hover:scale-105 transition-transform mb-2">
+                <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
                   <destination.icon className="h-5 w-5" aria-hidden="true" />
                 </div>
-                <span className="text-xs font-bold text-foreground group-hover:text-primary transition-colors line-clamp-1 break-words">
+                <span className="min-w-0 break-words text-xs font-semibold leading-snug text-foreground group-hover:text-primary">
                   {translate(`nav.${destination.path}`)}
                 </span>
               </Link>

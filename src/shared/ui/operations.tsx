@@ -26,9 +26,11 @@ export function OperationsSummary({
   label,
   metrics,
   variant = 'band',
+  className,
 }: {
   label: string
   variant?: 'band' | 'cards'
+  className?: string
   metrics: {
     label: string
     value: string | number
@@ -40,15 +42,16 @@ export function OperationsSummary({
   return (
     <dl
       aria-label={label}
-      className={
+      className={cn(
         variant === 'cards'
           ? cn(
               'grid gap-3 sm:grid-cols-2 xl:grid-cols-3',
               metrics.length === 4 && 'xl:grid-cols-4',
               metrics.length === 6 && '2xl:grid-cols-6',
             )
-          : 'grid grid-cols-2 border-y border-border bg-card lg:grid-cols-4'
-      }
+          : 'grid grid-cols-2 border-y border-border bg-card lg:grid-cols-4',
+        className,
+      )}
     >
       {metrics.map(({ label: name, value, icon: Icon, tone, note }) => (
         <div
