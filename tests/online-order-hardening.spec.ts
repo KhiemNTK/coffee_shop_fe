@@ -335,7 +335,7 @@ test('unsupported camera keeps manual pickup entry usable', async ({ page }) => 
   })
   await openCollection(page)
   await page.getByRole('button', { name: 'Quét QR nhận món', exact: true }).click()
-  await expect(page.getByRole('alert')).toContainText('chưa hỗ trợ')
+  await expect(page.getByRole('alert')).toContainText('Bạn vẫn có thể nhập hoặc dán mã')
   await page.getByLabel('Mã xác thực khách hàng').fill(token)
   await expect(page.getByLabel('Mã xác thực khách hàng')).toHaveValue(token)
 })

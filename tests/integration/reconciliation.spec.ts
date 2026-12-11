@@ -3,7 +3,7 @@ import { test, expect } from '../fixtures/live-backend'
 test('identical bank imports replay once and conflicting entries leave balances unchanged', async ({ backend, page }, info) => {
   const { prefix, ids, prisma } = backend
   await page.goto('/staff')
-  await expect(page.getByRole('heading', { name: prefix, exact: true })).toBeVisible()
+  await expect(page.getByRole('main').getByText(prefix, { exact: true })).toBeVisible()
   const { input, results } = await page.evaluate(async fixture => {
     const { importBankStatement } = await import('/src/features/reconciliation/reconciliation.api.ts')
     const input = {

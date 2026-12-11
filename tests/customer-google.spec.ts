@@ -95,7 +95,8 @@ for (const entry of ['/wishlist', '/menu', '/order']) {
     await page.getByRole('button', { name: 'Google customer fixture' }).click()
     if (entry === '/wishlist') {
       await expect(page.getByText('Chưa có món yêu thích.')).toBeVisible()
-      await expect(page.getByText('customer@example.test')).toBeVisible()
+      await expect(page).toHaveURL(/\/wishlist$/)
+      await expect(page.getByRole('main').getByText('customer@example.test', { exact: true })).toBeVisible()
       expect(favoriteWrites).toBe(0)
     } else if (entry === '/menu') {
       await expect(page).toHaveURL(/\/menu$/)

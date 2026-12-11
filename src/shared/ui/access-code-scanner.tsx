@@ -25,6 +25,11 @@ export function AccessCodeScanner({
     let cancelled = false
     let stream: MediaStream | undefined
     let timer: ReturnType<typeof setTimeout> | undefined
+    function stopStream() {
+      const current = stream
+      stream = undefined
+      current?.getTracks().forEach((track) => track.stop())
+    }
     const hide = () => {
       if (document.hidden) setScanning(false)
     }
@@ -46,12 +51,12 @@ export function AccessCodeScanner({
           audio: false,
         })
         if (cancelled) {
-          stream.getTracks().forEach((track) => track.stop())
+          stopStream()
           return
         }
         const preview = video.current
         if (!preview) {
-          stream.getTracks().forEach((track) => track.stop())
+          stopStream()
           return
         }
         preview.srcObject = stream
@@ -79,7 +84,7 @@ export function AccessCodeScanner({
               if (token) {
                 setError(null)
                 setScanning(false)
-                stream?.getTracks().forEach((track) => track.stop())
+                stopStream()
                 onScan(token)
                 return
               }
@@ -107,7 +112,7 @@ export function AccessCodeScanner({
       cancelled = true
       clearTimeout(timer)
       document.removeEventListener('visibilitychange', hide)
-      stream?.getTracks().forEach((track) => track.stop())
+      stopStream()
     }
   }, [scanning, disabled, onScan, parseToken, invalidMessage, t])
   return (

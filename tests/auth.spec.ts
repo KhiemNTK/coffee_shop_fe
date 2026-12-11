@@ -282,7 +282,7 @@ test('sign in, view protected menu, logout with CSRF, no tokens in storage', asy
   await fillLogin(page)
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
   await expect(
-    page.getByRole('heading', { name: employee.fullName }),
+    page.getByRole('main').getByText(employee.fullName, { exact: true }),
   ).toBeVisible()
   expect(signIns).toBe(1)
   await page.screenshot({ path: info.outputPath('staff.png'), fullPage: true })
@@ -336,7 +336,7 @@ test('concurrent 401s share one refresh and retry GET once with rotated cookie',
   })
   await page.goto('/staff')
   await expect(
-    page.getByRole('heading', { name: employee.fullName }),
+    page.getByRole('main').getByText(employee.fullName, { exact: true }),
   ).toBeVisible()
   expect(refreshes).toBe(1)
 })
@@ -368,10 +368,10 @@ test('two tabs coordinate refresh using shared cookies and Web Locks', async ({
   const other = await context.newPage()
   await Promise.all([page.goto('/staff'), other.goto('/staff')])
   await expect(
-    page.getByRole('heading', { name: employee.fullName }),
+    page.getByRole('main').getByText(employee.fullName, { exact: true }),
   ).toBeVisible()
   await expect(
-    other.getByRole('heading', { name: employee.fullName }),
+    other.getByRole('main').getByText(employee.fullName, { exact: true }),
   ).toBeVisible()
   expect(refreshes).toBe(1)
 })
@@ -399,7 +399,7 @@ for (const failure of ['503', 'network'] as const) {
     expect(initialRefreshes).toBeLessThanOrEqual(2)
     recovered = true
     await page.getByRole('button', { name: 'Thử lại', exact: true }).click()
-    await expect(page.getByRole('heading', { name: employee.fullName })).toBeVisible()
+    await expect(page.getByRole('main').getByText(employee.fullName, { exact: true })).toBeVisible()
     expect(refreshes).toBe(initialRefreshes + 1)
   })
 }
@@ -566,7 +566,7 @@ test('logout clears other tabs and the next employee cannot see previous cached 
   const other = await context.newPage()
   await other.goto('/staff')
   await expect(
-    other.getByRole('heading', { name: employee.fullName }),
+    other.getByRole('main').getByText(employee.fullName, { exact: true }),
   ).toBeVisible()
   const storefront = await context.newPage()
   await storefront.goto('/wishlist')
@@ -587,7 +587,7 @@ test('logout clears other tabs and the next employee cannot see previous cached 
   )
   await fillLogin(page)
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Trần Thu Hà' })).toBeVisible()
+  await expect(page.getByRole('main').getByText('Trần Thu Hà', { exact: true })).toBeVisible()
   await expect(page.getByText(employee.fullName)).toHaveCount(0)
   await expect(storefront.getByText(customer.email, { exact: true })).toBeVisible()
   await storefront.close()

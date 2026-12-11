@@ -19,7 +19,9 @@ async function kitchen(page: Page, ready = false) {
   }
   await page.route('**/api/v1/kitchen/tickets?*', route => route.fulfill({ json: envelope(paged([ticket])) }))
   await page.goto('/staff/kitchen')
-  await expect(page.getByText('1x Reliability latte', { exact: true })).toBeVisible()
+  const card = page.getByRole('article', { name: `Vé bếp ${ticket.ticketNumber}`, exact: true })
+  await expect(card.getByText('Reliability latte', { exact: true })).toBeVisible()
+  await expect(card.getByText('1×', { exact: true })).toBeVisible()
   return ticket
 }
 
@@ -39,7 +41,7 @@ test('failed KDS refresh keeps read-only tickets, recovers, then hides them on p
     : route.fulfill({ status, json: { code: status === 403 ? 'FORBIDDEN' : 'SERVICE_UNAVAILABLE', message: 'Refresh unavailable' } }))
   await page.getByRole('button', { name: 'Làm mới màn hình bếp', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText('chỉ để đối chiếu')
-  await expect(page.getByText('1x Reliability latte', { exact: true })).toBeVisible()
+  await expect(page.getByText('Reliability latte', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Bắt đầu làm', exact: true })).toBeDisabled()
   expect(writes).toBe(0)
   status = 200
@@ -47,7 +49,7 @@ test('failed KDS refresh keeps read-only tickets, recovers, then hides them on p
   await expect(page.getByRole('button', { name: 'Bắt đầu làm', exact: true })).toBeEnabled()
   status = 403
   await page.getByRole('button', { name: 'Làm mới màn hình bếp', exact: true }).click()
-  await expect(page.getByText('1x Reliability latte', { exact: true })).toHaveCount(0)
+  await expect(page.getByText('Reliability latte', { exact: true })).toHaveCount(0)
   expect(writes).toBe(0)
 })
 

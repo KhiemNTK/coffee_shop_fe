@@ -102,8 +102,9 @@ test('Google login waits for CAPTCHA, submits once and never persists credential
     node.click()
     node.click()
   })
+  await expect(page).toHaveURL(/\/staff$/)
   await expect(
-    page.getByRole('heading', { name: defaultMockAdminEmployee.fullName }),
+    page.getByRole('main').getByText(defaultMockAdminEmployee.fullName, { exact: true }),
   ).toBeVisible()
   expect(calls).toBe(1)
   expect(

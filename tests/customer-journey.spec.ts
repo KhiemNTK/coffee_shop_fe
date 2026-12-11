@@ -67,6 +67,11 @@ async function setup(page: Page, context: BrowserContext, signedIn = true) {
             json: envelope({ id: state.customerId, email: `${state.customerId}@example.test` }),
           })
         : route.fulfill({ status: 401, json: { message: 'Sign in required' } })
+    if (path === '/customers/vouchers') {
+      return route.fulfill({ json: envelope({
+        customerId: state.customerId, list: [], totalItems: 0, totalPages: 0, currentPage: 1,
+      }) })
+    }
     if (path === '/customers/auth/logout') {
       expect(request.headers()['x-csrf-token']).toBe('customer-csrf')
       state.customerId = ''
@@ -279,9 +284,17 @@ test('an account switch cannot silently move a reviewed order to another custome
   await page.getByRole('button', { name: 'Gửi đơn mang đi', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText('Tài khoản khách đã thay đổi')
   await expect(page.getByText(`${secondId}@example.test`, { exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'Gửi đơn mang đi', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Gửi đơn mang đi', exact: true })).toHaveCount(0)
   expect(state.posts).toHaveLength(1)
   expect(state.posts[0]?.expectedCustomerId).toBe(customerId)
+
+  await page.getByRole('button', { name: 'Xem lại đơn', exact: true }).click()
+  const submit = page.getByRole('button', { name: 'Gửi đơn mang đi', exact: true })
+  await expect(submit).toBeEnabled()
+  expect(state.posts).toHaveLength(1)
+  await submit.click()
+  await expect.poll(() => state.posts.length).toBe(2)
+  expect(state.posts[1]?.expectedCustomerId).toBe(secondId)
 })
 
 test('a mismatched customer read never renders another account order', async ({

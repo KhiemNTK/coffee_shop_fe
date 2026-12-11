@@ -3,7 +3,7 @@ import { test, expect } from '../fixtures/live-backend'
 test('cash checkout, repeated handoff and feedback keep one ledger entry per operation', async ({ backend, page }, info) => {
   const { prefix, ids, prisma } = backend
   await page.goto('/staff')
-  await expect(page.getByRole('heading', { name: prefix, exact: true })).toBeVisible()
+  await expect(page.getByRole('main').getByText(prefix, { exact: true })).toBeVisible()
   const result = await page.evaluate(async fixture => {
     const { openCashierShift } = await import('/src/features/cashier-shifts/cashier-shifts.api.ts')
     const { updateOrderItemStatus } = await import('/src/features/kitchen/kitchen.api.ts')
@@ -69,7 +69,7 @@ test('real quoted partial promotion checkout leaves remaining lines unbilled', a
     }
   })
   await page.goto('/staff')
-  await expect(page.getByRole('heading', { name: prefix, exact: true })).toBeVisible()
+  await expect(page.getByRole('main').getByText(prefix, { exact: true })).toBeVisible()
   const session = await page.evaluate(async fixture => {
     const pos = await import('/src/features/pos/pos.api.ts')
     const session = await pos.openOrderSession(null)
@@ -113,7 +113,7 @@ test('two POS requests with different keys cannot pay the same session twice', a
   await backend.openShift()
   const before = await prisma.fund.findUniqueOrThrow({ where: { id: ids.cashFund } })
   await page.goto('/staff')
-  await expect(page.getByRole('heading', { name: prefix, exact: true })).toBeVisible()
+  await expect(page.getByRole('main').getByText(prefix, { exact: true })).toBeVisible()
   const result = await page.evaluate(async fixture => {
     const pos = await import('/src/features/pos/pos.api.ts')
     const session = await pos.openOrderSession(null)

@@ -433,7 +433,7 @@ test('shift history opens server reconciliation detail and paginates', async ({ 
     }),
   )
   await page.goto('/staff/shifts')
-  await page.getByRole('button', { name: /Lịch sử/ }).click()
+  await page.getByRole('tab', { name: 'Lịch sử ca thu ngân', exact: true }).click()
   await page.getByRole('button', { name: 'Trang sau' }).click()
   await page.getByRole('button', { name: /^Chi tiết ca/ }).click()
   const dialog = page.getByRole('dialog')

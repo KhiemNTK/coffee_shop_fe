@@ -140,7 +140,7 @@ test('account changes cannot store a new customer response under the old wishlis
     })
   })
   await page.goto('/wishlist')
-  await expect(page.getByText(`${secondId}@example.test`)).toBeVisible()
+  await expect(page.getByText(`${secondId}@example.test`, { exact: true })).toBeVisible()
   await expect(page.getByText('Chưa có món yêu thích.')).toBeVisible()
   await expect(page.getByText(`${customerId}@example.test`)).toHaveCount(0)
 })
@@ -213,6 +213,8 @@ for (const placement of ['menu', 'details']) {
     await expect(feedback).toHaveText('Đã đạt giới hạn 100 món yêu thích. Hãy bỏ một món trước khi thêm.')
     expect((await feedback.boundingBox())!.height).toBeLessThan(180)
     await expect(scope.getByRole('button', { name: /Đã đạt giới hạn/ })).not.toHaveAccessibleName(/Thử lại/)
+    await feedback.scrollIntoViewIfNeeded()
+    await expect(feedback).toBeInViewport({ ratio: 1 })
     expect(await feedback.evaluate((element) => {
       const rect = element.getBoundingClientRect()
       const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)

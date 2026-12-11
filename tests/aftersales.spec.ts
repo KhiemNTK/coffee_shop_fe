@@ -3,7 +3,7 @@ import { defaultMockAdminAuth, defaultMockAdminEmployee, envelope } from './help
 
 const employeeId = defaultMockAdminEmployee.id
 const shiftId = '60000000-0000-4000-8000-000000000004'
-const invoiceId = 'invoice-aftersales'
+const invoiceId = '60000000-0000-4000-8000-000000000005'
 const itemId = '60000000-0000-4000-8000-000000000003'
 const timestamp = '2026-10-11T03:00:00.000Z'
 const permissions = ['/invoices_read', '/payment-refunds_read', '/cash-refunds_create', '/cashier-shifts_current', '/orders_items_remake']

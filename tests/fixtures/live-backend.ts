@@ -165,7 +165,7 @@ async function createBackendFixture(requestFactory: typeof import('@playwright/t
   async function preparationOrder(page: import('@playwright/test').Page, fixture: Awaited<ReturnType<typeof preparationFixture>>, quantity = 2) {
     const menu = await prisma.menuItem.findUniqueOrThrow({ where: { id: fixture.menuId }, include: { optionGroups: { include: { options: true } } } })
     await page.goto('/staff')
-    await expect(page.getByRole('heading', { name: prefix, exact: true })).toBeVisible()
+    await expect(page.getByRole('main').getByText(prefix, { exact: true })).toBeVisible()
     const sessionId = await page.evaluate(async input => {
       const { openOrderSession, addOrderItems } = await import('/src/features/pos/pos.api.ts')
       const session = await openOrderSession(null)

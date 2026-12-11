@@ -4,7 +4,7 @@ test('frontend adapters parse actual API responses and render a takeaway invoice
   const { cookies, prefix, ids } = backend
   await context.addCookies(cookies)
   await page.goto('/staff')
-  await expect(page.getByRole('heading', { name: prefix, exact: true })).toBeVisible()
+  await expect(page.getByRole('main').getByText(prefix, { exact: true })).toBeVisible()
   const checks = await page.evaluate(async (fixture) => {
     const { ApiError } = await import('/src/shared/api/client.ts')
     const failures: string[] = []

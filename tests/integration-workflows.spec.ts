@@ -76,6 +76,10 @@ test('bank import validates duplicates and reviews the statement before posting'
   await page.route('**/api/v1/bank-reconciliation/imports?*', route => route.fulfill({ json: envelope(paged([])) }))
   await page.route('**/api/v1/bank-reconciliation/entries?*', route => route.fulfill({ json: envelope(paged([])) }))
   let posts = 0
+  const blankBankTotal = { count: 0, amount: '0' }
+  await page.route(`**/api/v1/bank-reconciliation/imports/${id}/summary`, route => route.fulfill({
+    json: envelope({ UNMATCHED: { count: 1, amount: '125000.50' }, MATCHED: blankBankTotal, MISMATCH: blankBankTotal, IGNORED: blankBankTotal }),
+  }))
   await page.route('**/api/v1/bank-reconciliation/imports', route => {
     posts++
     const data = route.request().postDataJSON()

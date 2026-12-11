@@ -486,7 +486,11 @@ test('all five screens show loading until the actual read completes', async ({ p
     } finally {
       release()
     }
-    await expect(page.getByRole('table').first()).toBeVisible()
+    if (path === 'operations') {
+      await expect(page.getByText('Giao dịch cần đối soát', { exact: true })).toBeVisible()
+    } else {
+      await expect(page.getByRole('table').first()).toBeVisible()
+    }
     await page.unroute(endpoint)
   }
 })

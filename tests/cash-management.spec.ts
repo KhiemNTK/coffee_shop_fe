@@ -751,20 +751,28 @@ test.describe('Cash & Shifts Management Feature (Slice 1)', () => {
   test('shift UX updates overdue handovers without reloading the page', async ({ page }) => {
     const start = new Date('2026-10-02T03:00:00Z')
     await page.clock.install({ time: start })
-    let reads = 0
+    const pendingHandover = mockHandovers[1]!
+    let overdueReads = 0
     await page.route(/\/api\/v1\/cash-handovers/, route => {
-      reads++
-      return route.fulfill({ json: envelope({ list: [{ ...mockHandovers[1], settlementDueAt: new Date(start.getTime() + 30_000).toISOString() }], totalItems: 1, totalPages: 1, currentPage: 1 }) })
+      const overdue = new URL(route.request().url()).pathname.endsWith('/cash-handovers/overdue')
+      const handover = {
+        ...pendingHandover,
+        settlementDueAt: new Date(start.getTime() + 30_000).toISOString(),
+        ...(overdue ? {
+          sourceFund: { ...pendingHandover.sourceFund, name: `Quỹ chờ nộp ${++overdueReads}` },
+        } : {}),
+      }
+      return route.fulfill({ json: envelope({ list: [handover], totalItems: 1, totalPages: 1, currentPage: 1 }) })
     })
     await page.goto('/staff/shifts?tab=handovers')
     await expect(page.getByRole('table').getByText('Chờ nộp NH', { exact: true })).toBeVisible()
     await page.clock.fastForward(61_000)
     await expect(page.getByRole('table').getByText('Quá hạn nộp', { exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Quá hạn SLA', exact: true }).click()
-    await expect.poll(() => reads).toBeGreaterThan(1)
-    const previousReads = reads
+    const table = page.getByRole('table')
+    await expect(table.getByText('Quỹ chờ nộp 1', { exact: true })).toBeVisible()
     await page.clock.fastForward(61_000)
-    await expect.poll(() => reads).toBeGreaterThan(previousReads)
+    await expect(table.getByText('Quỹ chờ nộp 2', { exact: true })).toBeVisible()
   })
 
   test.describe('shift UX store-time history', () => {

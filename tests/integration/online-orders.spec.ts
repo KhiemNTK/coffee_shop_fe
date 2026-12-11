@@ -11,24 +11,47 @@ test('online cohorts reach cash collection with one exposure and server-authorit
     return getPosRecommendations(sessionId)
   }, ids.session)
   expect(posCandidates).toMatchObject([{ id: ids.candidate, optionGroups: [{ options: [{ id: ids.option }] }] }])
-  // Only cohort randomness is controlled; API, authentication and transactions stay real.
-  await page.addInitScript(() => {
-    const original = crypto.randomUUID.bind(crypto)
+  // Give the browser distinct UUIDs from the selected cohort so additional
+  // allocations by the cart do not change the real backend assignment.
+  function cohortKeys(treatment: boolean) {
+    const keys: ReturnType<typeof randomUUID>[] = []
+    while (keys.length < 16) {
+      const key = randomUUID()
+      if ((createHash('sha256').update(key).digest()[0]! % 2 === 1) === treatment) keys.push(key)
+    }
+    return keys
+  }
+  const keys = { treatment: cohortKeys(true), control: cohortKeys(false) }
+  await page.addInitScript(({ treatment, control }) => {
     const cohort = new URLSearchParams(location.search).get('fixtureCohort')
-    let calls = 0
-    crypto.randomUUID = () => (++calls === 2 && cohort ? cohort : original()) as ReturnType<typeof crypto.randomUUID>
-  })
+    const pool = cohort === 'treatment' ? treatment : cohort === 'control' ? control : null
+    if (!pool) return
+    const original = crypto.randomUUID.bind(crypto)
+    crypto.randomUUID = () => pool.shift() ?? original()
+  }, keys)
   const from = new Date().toISOString()
   for (const treatment of [true, false]) {
-    let clientRequestId = randomUUID()
-    while ((createHash('sha256').update(clientRequestId).digest()[0]! % 2 === 1) !== treatment) clientRequestId = randomUUID()
+    const cohort = treatment ? 'treatment' : 'control'
+    const variant = treatment ? 'TREATMENT' : 'CONTROL'
     await context.clearCookies()
     await page.goto('/sign-in')
     await page.evaluate(() => sessionStorage.removeItem('coffee_shop_takeaway_order'))
-    await page.goto('/order?fixtureCohort=' + clientRequestId)
+    await page.goto('/order?fixtureCohort=' + cohort)
     await page.getByRole('button', { name: prefix, exact: true }).click()
     await page.getByRole('heading', { name: prefix + '-coffee', exact: true }).locator('../..').getByRole('button', { name: 'Chọn món', exact: true }).click()
+    const offerResponse = page.waitForResponse(response =>
+      response.request().method() === 'POST' &&
+      new URL(response.url()).pathname === '/api/v1/recommendations/online',
+    )
     await page.getByRole('button', { name: 'Thêm vào giỏ', exact: true }).click()
+    const offer = await offerResponse
+    expect(offer.status()).toBe(200)
+    const { clientRequestId } = offer.request().postDataJSON() as { clientRequestId: ReturnType<typeof randomUUID> }
+    expect(keys[cohort]).toContain(clientRequestId)
+    expect(await offer.json()).toMatchObject({ data: {
+      variant,
+      recommendations: treatment ? expect.arrayContaining([expect.objectContaining({ id: ids.candidate })]) : [],
+    } })
     await page.getByRole('textbox', { name: 'Tên người nhận' }).fill(prefix)
     await page.getByRole('textbox', { name: 'Số điện thoại' }).fill('0901234567')
     await page.getByRole('button', { name: 'Xem lại đơn', exact: true }).click()
@@ -52,7 +75,7 @@ test('online cohorts reach cash collection with one exposure and server-authorit
     expect(String(createdOrder.quotedSubtotal)).toBe(treatment ? '50000' : '35000')
     expect(await prisma.recommendationExposure.count({ where: { clientRequestId } })).toBe(1)
     const exposure = await prisma.recommendationExposure.findUniqueOrThrow({ where: { clientRequestId } })
-    expect(exposure.variant).toBe(treatment ? 'TREATMENT' : 'CONTROL')
+    expect(exposure.variant).toBe(variant)
     if (treatment) {
       const replayIds = await page.evaluate(async body => {
         const { createOnlineOrder } = await import('/src/features/online-orders/online-orders.api.ts')

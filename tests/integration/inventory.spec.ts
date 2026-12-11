@@ -4,7 +4,7 @@ import { createHash, randomUUID } from 'node:crypto'
 test('concurrent stock export cannot oversell and failed bulk export rolls back every row', async ({ backend, page }) => {
   const { prefix, ids, prisma } = backend
   await page.goto('/staff')
-  await expect(page.getByRole('heading', { name: prefix, exact: true })).toBeVisible()
+  await expect(page.getByRole('main').getByText(prefix, { exact: true })).toBeVisible()
   const results = await page.evaluate(async fixture => {
     const { bulkMoveStock } = await import('/src/features/inventory/operations.api.ts')
     const results = await Promise.allSettled(['race-one', 'race-two'].map(note => bulkMoveStock({
@@ -106,7 +106,7 @@ test('concurrent receipt create and post replay once and posted documents reject
     }
   })
   await page.goto('/staff')
-  await expect(page.getByRole('heading', { name: prefix, exact: true })).toBeVisible()
+  await expect(page.getByRole('main').getByText(prefix, { exact: true })).toBeVisible()
   const result = await page.evaluate(async input => {
     const api = await import('/src/features/inventory/procurement.api.ts')
     const payload = {
@@ -169,7 +169,7 @@ test('failed multi-line receipt posting rolls back stock, ledger, audit, outbox 
     }))
   })
   await page.goto('/staff')
-  await expect(page.getByRole('heading', { name: prefix, exact: true })).toBeVisible()
+  await expect(page.getByRole('main').getByText(prefix, { exact: true })).toBeVisible()
   const receipt = await page.evaluate(async input => {
     const api = await import('/src/features/inventory/procurement.api.ts')
     return api.saveReceipt({ supplierId: input.supplierId, items: input.itemIds.map(inventoryItemId => ({ inventoryItemId, quantity: '1', unitPrice: '20' })) })
@@ -284,7 +284,7 @@ test('stocktake create replays and different posting keys cannot write the ledge
     }
   })
   await page.goto('/staff')
-  await expect(page.getByRole('heading', { name: prefix, exact: true })).toBeVisible()
+  await expect(page.getByRole('main').getByText(prefix, { exact: true })).toBeVisible()
   const result = await page.evaluate(async input => {
     const api = await import('/src/features/inventory/procurement.api.ts')
     const { apiMutate } = await import('/src/shared/api/client.ts')
@@ -332,7 +332,7 @@ test('posting rejects counts edited after review and accepts an explicitly refre
     }
   })
   await page.goto('/staff')
-  await expect(page.getByRole('heading', { name: prefix, exact: true })).toBeVisible()
+  await expect(page.getByRole('main').getByText(prefix, { exact: true })).toBeVisible()
   const result = await page.evaluate(async itemId => {
     const api = await import('/src/features/inventory/procurement.api.ts')
     const draft = await api.createStocktake([itemId])
@@ -373,7 +373,7 @@ test('stale stocktake rolls back every line and requires cancellation plus a new
     }))
   })
   await page.goto('/staff')
-  await expect(page.getByRole('heading', { name: prefix, exact: true })).toBeVisible()
+  await expect(page.getByRole('main').getByText(prefix, { exact: true })).toBeVisible()
   const draft = await page.evaluate(async ids => {
     const api = await import('/src/features/inventory/procurement.api.ts')
     const draft = await api.createStocktake(ids)
