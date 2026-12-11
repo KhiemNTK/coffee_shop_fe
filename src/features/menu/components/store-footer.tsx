@@ -67,6 +67,11 @@ export function StoreFooter({
                   {translate('storefront.drinksMenu')}
                 </Link>
               </li>
+              <li>
+                <a href="/menu-photo-credits.txt" className="hover:text-primary transition-colors">
+                  {translate('storefront.menuPhotoCredits')}
+                </a>
+              </li>
               <li><Link to="/about" className="hover:text-primary transition-colors">{translate('storefront.about')}</Link></li>
               <li><Link to="/contact" className="hover:text-primary transition-colors">{translate('storefront.contact')}</Link></li>
               <li>

@@ -3,6 +3,7 @@ import {
   Leaf,
   Cake,
   CupSoda,
+  Pizza,
   UtensilsCrossed,
   Sparkles,
   type LucideIcon,
@@ -15,7 +16,15 @@ export interface CategoryVisual {
 }
 
 export function getCategoryVisual(categoryName: string): CategoryVisual {
-  const normalized = categoryName.toLowerCase()
+  const normalized = categoryName.trim().toLowerCase()
+
+  if (normalized === 'pizza') {
+    return {
+      icon: Pizza,
+      colorClass: 'text-orange-600 dark:text-orange-400',
+      bgClass: 'bg-orange-500/10 group-hover:bg-orange-500/20 border-orange-500/20',
+    }
+  }
 
   if (/cà phê|coffee|espresso|cappuccino/.test(normalized)) {
     return {
