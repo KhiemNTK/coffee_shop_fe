@@ -44,7 +44,7 @@ export function RequestsTab({
   const list = requestsData?.list ?? []
   return (
     <div className="space-y-4">
-      <label className="block border-y border-border bg-card px-4 py-3 text-xs text-muted-foreground">
+      <label className="grid gap-2 rounded-xl border border-border bg-card px-4 py-3 text-sm font-medium">
         {t("reservation.requestFilter")}
         <select
           aria-label={t("reservation.requestFilterLabel")}
@@ -53,7 +53,7 @@ export function RequestsTab({
             onReqStatusChange(event.target.value as ReservationRequestStatus | 'ALL')
             onReqPageChange(1)
           }}
-          className="mt-1 h-12 w-full rounded-md border border-input bg-card px-3 text-sm text-foreground"
+          className="h-11 w-full rounded-lg border border-input bg-card px-3 text-sm font-normal text-foreground"
         >
           <option value="ALL">{t("reservation.allRequests")}</option>
           <option value="PENDING">{t("reservation.requestPendingOption")}</option>
@@ -64,17 +64,17 @@ export function RequestsTab({
         </select>
       </label>
       {isLoading ? (
-        <p role="status" className="py-12 text-center text-sm text-muted-foreground">
+        <p role="status" className="rounded-xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">
           {t("reservation.requestsLoading")}
         </p>
       ) : hasError ? null : !list.length ? (
-        <p className="py-12 text-center text-sm text-muted-foreground">
+        <p role="status" className="rounded-xl border border-dashed border-border bg-card p-8 text-center text-sm text-muted-foreground">
           {t("reservation.noRequests")}
         </p>
       ) : (
-        <div className="divide-y divide-border border-y border-border bg-card">
+        <div className="space-y-3">
           {list.map((request) => (
-            <article key={request.id} className="min-w-0 space-y-3 px-4 py-4">
+            <article key={request.id} className="min-w-0 space-y-3 rounded-2xl border border-border bg-card p-4 shadow-xs">
               <header className="flex flex-wrap items-start justify-between gap-2">
                 <h3 className="min-w-0 max-w-full break-words text-sm font-bold">
                   {request.customerName}
@@ -115,7 +115,7 @@ export function RequestsTab({
                   {request.guestCount} {t("reservation.peopleLabel")}
                 </span>
               </div>
-              <p className="flex flex-wrap items-center gap-1.5 text-sm font-medium">
+              <p className="flex flex-wrap items-center gap-2 rounded-lg bg-muted/40 px-3 py-2.5 text-sm font-medium tabular-nums">
                 <Clock size={14} aria-hidden="true" />
                 {formatTime(request.startsAt)} – {formatTime(request.endsAt)}
                 <span className="text-xs font-normal text-muted-foreground">
@@ -123,7 +123,7 @@ export function RequestsTab({
                 </span>
               </p>
               {request.notes && (
-                <p className="break-words border-l-2 border-amber-300 bg-amber-50 px-2 py-2 text-xs text-amber-900">
+                <p className="whitespace-pre-wrap break-words rounded-r-md border-l-2 border-amber-300 bg-amber-50 px-3 py-2 text-sm leading-relaxed text-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
                   {request.notes}
                 </p>
               )}
@@ -135,7 +135,7 @@ export function RequestsTab({
               {request.status === 'PENDING' && (canCreate || canUpdate) && (
                 <div className="flex flex-wrap gap-2 border-t border-border pt-3">
                   {canCreate && (
-                    <Button className="min-h-11 flex-1" onClick={() => onApproveClick(request)}>
+                    <Button className="min-h-11 min-w-0 flex-1 whitespace-normal" onClick={() => onApproveClick(request)}>
                       <CheckCircle2 size={16} aria-hidden="true" />
                       {t("reservation.approve")}
                     </Button>

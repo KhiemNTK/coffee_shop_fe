@@ -132,7 +132,8 @@ export default function StaffReservationsPage() {
           : canCheckIn
 
   return (
-    <div className="space-y-5">
+    <div className="mx-auto max-w-[100rem] min-w-0 space-y-5">
+      <div className="space-y-3 rounded-2xl border border-border bg-card p-4 shadow-xs sm:p-5">
       <OperationsHeader
         title={t("reservation.staffTitle")}
         meta={t('ops.reservations.timeZone')}
@@ -165,8 +166,10 @@ export default function StaffReservationsPage() {
           : reservations.isError || requests.isError ? t('reservation.refreshFailed')
             : t('reservation.lastUpdated', { time: formatDateTime(new Date(Math.min(reservations.dataUpdatedAt, requests.dataUpdatedAt)), { seconds: true }) })}
       </p>
+      </div>
       <OperationsSummary
         label={t('ops.reservations.schedule')}
+        variant="cards"
         metrics={[
           {
             label: t('ops.reservations.filtered'),
@@ -200,12 +203,12 @@ export default function StaffReservationsPage() {
           },
         ]}
       />
-      <div className="flex flex-wrap border-b border-border xl:hidden">
+      <div role="group" aria-label={t('reservation.staffTitle')} className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-card p-1 xl:hidden">
         <Button
           variant="ghost"
           aria-pressed={activeTab === 'reservations'}
           onClick={() => setActiveTab('reservations')}
-          className={`min-h-11 ${activeTab === 'reservations' ? 'border-b-2 border-primary rounded-none' : ''}`}
+          className="min-h-11 min-w-0 whitespace-normal aria-pressed:bg-primary/10 aria-pressed:text-primary"
         >
           <CalendarDays size={16} />
           {t("reservation.scheduleTab")}
@@ -214,7 +217,7 @@ export default function StaffReservationsPage() {
           variant="ghost"
           aria-pressed={activeTab === 'requests'}
           onClick={() => setActiveTab('requests')}
-          className={`min-h-11 ${activeTab === 'requests' ? 'border-b-2 border-primary rounded-none' : ''}`}
+          className="min-h-11 min-w-0 whitespace-normal aria-pressed:bg-primary/10 aria-pressed:text-primary"
         >
           <Sparkles size={16} />
           {t("reservation.requestTab")}

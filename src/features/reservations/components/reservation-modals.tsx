@@ -1,7 +1,7 @@
 import { useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { LogIn, RefreshCw } from 'lucide-react'
+import { CalendarDays, Check, LogIn, Phone, RefreshCw, Users } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import {
   createReservation,
@@ -459,23 +459,43 @@ function ReservationCommandForm({
   return (
     <Dialog
       open
+      maxWidth={target.kind === 'approve' ? 'lg' : 'md'}
+      className="rounded-2xl p-4 sm:p-6"
       onClose={() => {
         if (!mutation.isPending) props.onClose()
       }}
     >
-      <DialogHeader>
-        <DialogTitle>{checkInResult ? t("reservation.checkedInTitle") : title}</DialogTitle>
+      <DialogHeader className="mb-5">
+        <DialogTitle className="text-xl">{checkInResult ? t("reservation.checkedInTitle") : title}</DialogTitle>
       </DialogHeader>
-      <p className="break-words text-sm font-medium">
-        {current.customerName || t("reservation.walkIn")} · {current.phoneNumber} · {current.guestCount}{' '}
-        {t("reservation.peopleLabel")}
-      </p>
-      {'table' in current && current.table && (
-        <p className="break-words text-sm font-medium">{t("reservation.tablePrefix")} {current.table.name}</p>
-      )}
-      <p className="text-sm">
-        {formatReservationDateTime(current.startsAt)} – {formatReservationDateTime(current.endsAt)}
-      </p>
+      <div className="mb-5 space-y-3 rounded-xl border border-border bg-muted/30 p-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 space-y-1">
+            <p className="break-words font-semibold">{current.customerName || t("reservation.walkIn")}</p>
+            {current.phoneNumber && <p className="flex items-center gap-2 break-all text-sm text-muted-foreground">
+              <Phone size={14} className="shrink-0" aria-hidden="true" />{current.phoneNumber}
+            </p>}
+          </div>
+          <p className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 py-1.5 text-sm font-medium">
+            <Users size={15} aria-hidden="true" />{current.guestCount} {t('reservation.peopleLabel')}
+          </p>
+        </div>
+        <div className="flex items-start gap-2 border-t border-border pt-3 text-sm">
+          <CalendarDays size={17} className="mt-0.5 shrink-0 text-primary dark:text-emerald-300" aria-hidden="true" />
+          <div className="min-w-0 space-y-1">
+            <p className="text-xs font-medium text-muted-foreground">{t('reservation.timeWindow')}</p>
+            <p className="break-words font-medium tabular-nums">{formatReservationDateTime(current.startsAt)} – {formatReservationDateTime(current.endsAt)}</p>
+          </div>
+        </div>
+        {'table' in current && current.table && (
+          <p className="break-words text-sm font-medium">{t("reservation.tablePrefix")} {current.table.name}</p>
+        )}
+        {target.kind === 'approve' && current.notes && (
+          <p className="whitespace-pre-wrap break-words rounded-lg border border-border bg-card px-3 py-2 text-sm leading-relaxed">
+            <span className="font-medium">{t('reservation.notes')}: </span>{current.notes}
+          </p>
+        )}
+      </div>
       {terminal ? (
         <>
           <p role="status">{t("reservation.statusPrefix")} {reservationStatusLabel(checkInResult ? 'ARRIVED' : current.status, 'request' in target)}</p>
@@ -525,7 +545,7 @@ function ReservationCommandForm({
               {t("reservation.expiredApproval")}
             </p>
           )}
-          <fieldset disabled={mutation.isPending || blocked} className="space-y-4">
+          <fieldset disabled={mutation.isPending || blocked} className="min-w-0 space-y-4">
             {target.kind === 'approve' && (
               <TableSelect
                 employeeId={props.employeeId}
@@ -558,10 +578,11 @@ function ReservationCommandForm({
               {t("reservation.reconcileStatus")}
             </Button>
           )}
-          <DialogFooter>
+          <DialogFooter className="mt-4">
             <Button
               type="button"
               variant="outline"
+              className="min-h-11"
               disabled={mutation.isPending}
               onClick={props.onClose}
             >
@@ -569,6 +590,7 @@ function ReservationCommandForm({
             </Button>
             <Button
               type="submit"
+              className="min-h-11"
               variant={
                 target.kind === 'reject' || target.kind === 'cancel' ? 'destructive' : 'default'
               }
@@ -579,6 +601,7 @@ function ReservationCommandForm({
                 (target.kind === 'approve' && !tableReady)
               }
             >
+              {target.kind === 'approve' && !mutation.isPending && <Check size={16} aria-hidden="true" />}
               {mutation.isPending
                 ? t("reservation.processing")
                 : target.kind === 'approve'

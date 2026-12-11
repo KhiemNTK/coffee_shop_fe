@@ -81,7 +81,7 @@ export function ReservationsTab({
     <div className="space-y-4">
       <section
         aria-label={t("reservation.filters")}
-        className="grid gap-3 border-y border-border bg-card px-4 py-3 sm:grid-cols-2"
+        className="grid gap-3 rounded-xl border border-border bg-card px-4 py-3 sm:grid-cols-2"
       >
         <fieldset className="min-w-0">
           <legend className="mb-1 text-xs text-muted-foreground">{t("reservation.timeWindow")}</legend>
@@ -177,7 +177,7 @@ export function ReservationsTab({
           )}
         </div>
       ) : (
-        <div className="divide-y divide-border border-y border-border bg-card">
+        <div className="divide-y divide-border rounded-xl border border-border bg-card">
           {list.map((reservation) => (
             <article
               key={reservation.id}

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { RefreshCw } from 'lucide-react'
+import { RefreshCw, Search } from 'lucide-react'
 import { getAvailableReservationTables } from '../reservations.api'
 import { useDebouncedSearch } from '@/shared/lib/use-debounced-search'
 import { errorMessage } from '@/shared/api/client'
@@ -88,10 +88,12 @@ export function ReservationTablePicker({
   const disabled =
     !canReadTables || !window || !query.isSuccess || query.isFetching || search !== keyword.trim()
   return (
-    <div className="min-w-0 space-y-2" role="group" aria-label={t('reservation.table')}>
-      <label htmlFor={id} className="text-sm font-medium">
+    <div className="min-w-0 space-y-3 rounded-xl border border-border bg-card p-4" role="group" aria-label={t('reservation.table')}>
+      <label htmlFor={id} className="block text-sm font-semibold">
         {t('reservation.table')}
       </label>
+      <div className="relative">
+      <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
       <Input
         type="search"
         value={keyword}
@@ -99,17 +101,19 @@ export function ReservationTablePicker({
         disabled={!canReadTables || !window}
         aria-label={t('reservation.searchTable')}
         placeholder={t('reservation.searchTable')}
+        className="h-11 pl-9"
         onChange={(event) => {
           setKeyword(event.target.value)
           setPage(1)
         }}
       />
+      </div>
       <select
         id={id}
         required
         value={value}
         disabled={disabled}
-        className="h-11 w-full min-w-0 rounded-md border border-input bg-card px-3 text-sm"
+        className="h-11 w-full min-w-0 rounded-lg border border-input bg-card px-3 text-sm focus-visible:ring-2 focus-visible:ring-ring"
         onChange={(event) => {
           setSelected(query.data?.list.find((row) => row.id === event.target.value))
           onChange(event.target.value)
@@ -171,7 +175,7 @@ export function ReservationTablePicker({
           onPage={setPage}
         />
       )}
-      <p className="text-xs text-muted-foreground">{t('reservation.availabilityNotice')}</p>
+      <p className="border-t border-border pt-2 text-xs leading-relaxed text-muted-foreground">{t('reservation.availabilityNotice')}</p>
     </div>
   )
 }
