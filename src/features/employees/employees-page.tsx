@@ -253,6 +253,7 @@ export function EmployeesPage() {
         <RolesTab
           roles={rolesData ?? []}
           isLoadingRoles={isLoadingRoles}
+          hasRolesError={Boolean(rolesError)}
           canManagePermissions={canManageRolePermissions}
           onToast={(msg) => setToastMessage(msg)}
         />

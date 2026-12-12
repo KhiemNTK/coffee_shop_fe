@@ -1,5 +1,6 @@
 import { AlertCircle, ShieldCheck, RefreshCw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { roleDescription, roleLabel } from '@/shared/auth/role-label'
 import type { EmployeeListItem, Role } from '@/features/employees/employees.api'
 import { errorMessage } from '@/shared/api/client'
 import {
@@ -173,12 +174,12 @@ export function AssignRolesModal({
                     }}
                     className="rounded border-border text-blue-600 focus:ring-blue-500 mt-0.5"
                   />
-                  <div className="flex-1 text-xs">
+                  <div className="min-w-0 flex-1 space-y-1 text-xs">
                     <div className="font-semibold text-foreground">
-                      {role.name}
+                      {roleLabel(t, role.name, role.isSystemRole === true)}
                     </div>
-                    <div className="text-muted-foreground">
-                      {role.description || '—'}
+                    <div className="break-words leading-relaxed text-muted-foreground">
+                      {roleDescription(t, role) || '—'}
                     </div>
                     {assignment.isSuccess &&
                       !assignment.data?.assignableRoleIds.includes(role.id) && (

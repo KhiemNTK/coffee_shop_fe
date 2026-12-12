@@ -1,12 +1,12 @@
-import { useState, useMemo } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getPermissionLabel } from '../../shared/auth/permission-label'
+import { roleLabel } from '@/shared/auth/role-label'
 import { useOutletContext } from 'react-router-dom'
 import {
   Banknote,
   ChefHat,
   ChevronDown,
-  ChevronUp,
   FileSpreadsheet,
   KeyRound,
   Lock,
@@ -20,7 +20,7 @@ import {
 } from 'lucide-react'
 import type { Session } from './session'
 import { GoogleAccount } from './google-account'
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Input } from '@/shared/ui'
+import { Badge, Button, cn, Input } from '@/shared/ui'
 
 // Categorization helper for permission keys
 interface PermissionCategory {
@@ -132,413 +132,204 @@ export default function StaffAccount() {
   const language = i18n.resolvedLanguage === 'en' ? 'en' : 'vi'
   const { employee, authorization } = useOutletContext<Session>()
   const totalPermissions = authorization.permissionKeys.length
-
+  const id = useId()
   const [searchQuery, setSearchQuery] = useState('')
-  const [selectedCategory, setSelectedCategory] = useState<string>('ALL')
+  const [selectedCategory, setSelectedCategory] = useState('ALL')
   const [viewMode, setViewMode] = useState<'grouped' | 'flat'>('grouped')
-  // Track open accordion state per category (defaults to all open)
-  const [collapsedCategories, setCollapsedCategories] = useState<Record<string, boolean>>({})
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({})
 
-  const toggleCategoryCollapse = (id: string) => {
-    setCollapsedCategories((prev) => ({
-      ...prev,
-      [id]: !prev[id],
-    }))
-  }
-
-  // Filter permission keys by search query
-  const filteredKeys = useMemo(() => {
-    const keys = authorization.permissionKeys
-    if (!searchQuery.trim()) return keys
-    const q = searchQuery.toLowerCase().trim()
-    return keys.filter((k) => `${k} ${getPermissionLabel(k, language)}`.toLowerCase().includes(q))
-  }, [authorization.permissionKeys, searchQuery, language])
-
-  // Group permission keys by category
-  const groupedPermissions = useMemo(() => {
-    const matchedSet = new Set<string>()
-    const groups = PERMISSION_CATEGORIES.map((cat) => {
-      const keys = filteredKeys.filter((k) => {
-        if (cat.match(k)) {
-          matchedSet.add(k)
-          return true
-        }
-        return false
-      })
-      return { ...cat, keys }
-    })
-
-    // Remaining uncategorized keys
-    const remainingKeys = filteredKeys.filter((k) => !matchedSet.has(k))
-    if (remainingKeys.length > 0) {
-      groups.push({
-        id: 'other',
-        name: 'Quyền hạn khác',
-        icon: KeyRound,
-        color: 'text-muted-foreground',
-        bgLight: 'bg-muted border-border',
-        match: () => true,
-        keys: remainingKeys,
-      })
+  const groups = useMemo(() => {
+    const other: PermissionCategory = {
+      id: 'other',
+      name: 'Quyền hạn khác',
+      icon: KeyRound,
+      color: 'text-muted-foreground',
+      bgLight: 'bg-muted border-border',
+      match: () => true,
     }
+    const grouped = [...PERMISSION_CATEGORIES, other].map(category => ({
+      ...category,
+      keys: [] as string[],
+    }))
+    for (const key of authorization.permissionKeys) {
+      grouped.find(category => category.match(key))?.keys.push(key)
+    }
+    return grouped.filter(group => group.keys.length > 0)
+  }, [authorization.permissionKeys])
 
-    return groups.filter((g) => g.keys.length > 0)
-  }, [filteredKeys])
-
-  // Keys displayed based on category selection
-  const displayedCategoryGroups = useMemo(() => {
-    if (selectedCategory === 'ALL') return groupedPermissions
-    return groupedPermissions.filter((g) => g.id === selectedCategory)
-  }, [groupedPermissions, selectedCategory])
-
-  const initials = getInitials(employee.fullName)
+  const term = searchQuery.toLowerCase().trim()
+  const visibleGroups = groups
+    .filter(group => selectedCategory === 'ALL' || group.id === selectedCategory)
+    .map(group => ({
+      ...group,
+      keys: term
+        ? group.keys.filter(key => (key + ' ' + getPermissionLabel(key, language)).toLowerCase().includes(term))
+        : group.keys,
+    }))
+    .filter(group => group.keys.length > 0)
+  const visibleKeys = visibleGroups.flatMap(group => group.keys)
+  const details = [
+    { label: 'Email', value: employee.email },
+    { label: 'Tên đăng nhập', value: '@' + employee.username },
+    { label: translate('auth.position'), value: employee.position?.name ?? translate('common.unavailable') },
+    { label: translate('auth.roles'), value: authorization.roleNames.map(name => roleLabel(translate, name)).join(', ') || translate('common.unassigned') },
+    { label: 'Mã nhân viên (ID)', value: employee.id, code: true },
+  ]
+  const panel = 'min-w-0 rounded-2xl border border-border bg-card shadow-xs'
+  const sectionIcon = 'grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary dark:text-emerald-300'
+  const viewButton = 'min-h-10 rounded-md px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-primary'
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6">
-      {/* Profile Hero Card */}
-      <Card className="rounded-2xl border border-border/80 bg-card p-5 sm:p-6 shadow-xs">
-        <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
-          <div className="flex items-center gap-4">
-            <div className="flex h-16 w-16 sm:h-20 sm:w-20 shrink-0 items-center justify-center rounded-2xl bg-[#062F29] text-xl sm:text-2xl font-bold text-white shadow-sm ring-4 ring-primary/10">
-              {initials}
-            </div>
-            <div className="min-w-0 space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground break-words">
-                  {employee.fullName}
-                </h1>
-                <Badge
-                  variant="outline"
-                  className="border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 font-semibold text-xs gap-1"
-                >
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                  Đang hoạt động
-                </Badge>
-              </div>
-
-              <p className="text-xs sm:text-sm text-muted-foreground">
-                Tài khoản nhân viên hệ thống Coffee Homes · @{employee.username}
-              </p>
-
-              <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                {employee.position?.name && (
-                  <Badge
-                    variant="outline"
-                    className="border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300 font-semibold text-xs"
-                  >
-                    {employee.position.name}
-                  </Badge>
-                )}
-                {authorization.roleNames.map((role) => (
-                  <Badge
-                    key={role}
-                    variant="outline"
-                    className="border-primary/30 bg-primary/10 text-primary font-semibold text-xs font-mono"
-                  >
-                    {role}
-                  </Badge>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <div className="border-t border-border/70 pt-4 md:border-t-0 md:pt-0 text-xs">
-            <div className="rounded-xl border border-border/60 bg-muted/30 p-2.5">
-              <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block">
-                Mã nhân viên
-              </span>
-              <span className="font-mono font-semibold text-foreground truncate block mt-0.5">
-                {employee.id.slice(0, 8)}...
-              </span>
-            </div>
-
-          </div>
+    <div className="mx-auto min-w-0 max-w-7xl space-y-5">
+      <header className={cn(panel, 'flex min-w-0 flex-wrap items-center gap-4 p-4 sm:p-5')}>
+        <span aria-hidden="true" className="grid size-14 shrink-0 place-items-center rounded-xl bg-primary/10 text-xl font-bold text-primary dark:text-emerald-300">
+          {getInitials(employee.fullName)}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-medium text-muted-foreground">{translate('auth.staffAccount')}</p>
+          <h1 className="mt-1 break-words text-xl font-bold tracking-tight sm:text-2xl">{employee.fullName}</h1>
         </div>
-      </Card>
+        <Badge variant={employee.isActive ? 'success' : 'outline'} className="rounded-full">
+          {employee.isActive ? 'Đang hoạt động' : 'Đã ngừng'}
+        </Badge>
+      </header>
 
-      {/* Main 2-Column Responsive Layout */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Left Column: Account Details & Security (~35% -> 5 cols) */}
-        <div className="space-y-6 lg:col-span-5">
-          {/* Employee Details Card */}
-          <Card className="rounded-2xl border border-border/80 shadow-xs bg-card">
-            <CardHeader className="pb-3 border-b border-border/60">
-              <div className="flex items-center gap-2 text-sm font-bold text-foreground">
-                <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                  <User className="h-4 w-4" />
+      <div className="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
+        <div className="grid min-w-0 items-start gap-5 md:grid-cols-2 xl:grid-cols-1">
+          <section aria-labelledby="employee-information" className={panel}>
+            <header className="flex items-center gap-3 border-b border-border px-4 py-3 sm:px-5">
+              <span className={sectionIcon}><User size={18} aria-hidden="true" /></span>
+              <h2 id="employee-information" className="text-base font-semibold">{translate('auth.employeeDetails')}</h2>
+            </header>
+            <dl className="divide-y divide-border px-4 sm:px-5">
+              {details.map(({ label, value, code }) => (
+                <div key={label} className="grid min-w-0 gap-1 py-3 sm:grid-cols-[minmax(0,0.75fr)_minmax(0,1.25fr)] sm:gap-3">
+                  <dt className="text-sm text-muted-foreground">{label}</dt>
+                  <dd className={cn('min-w-0 text-sm font-medium [overflow-wrap:anywhere]', code && 'font-mono text-xs text-muted-foreground')}>
+                    {value}
+                  </dd>
                 </div>
-                <h2 id="employee-information">{translate('auth.employeeDetails')}</h2>
-              </div>
-            </CardHeader>
-            <CardContent className="pt-4">
-              <section aria-labelledby="employee-information">
-                <dl className="space-y-3.5 divide-y divide-border/60">
-                  {/* Email */}
-                  <div className="min-w-0 pt-2 first:pt-0">
-                    <dt className="text-xs font-medium text-muted-foreground">Email</dt>
-                    <dd className="mt-0.5 text-sm font-semibold text-foreground break-all">
-                      {employee.email}
-                    </dd>
-                  </div>
+              ))}
+            </dl>
+          </section>
 
-                  {/* Username */}
-                  <div className="pt-3">
-                    <dt className="text-xs font-medium text-muted-foreground">Tên đăng nhập</dt>
-                    <dd className="mt-0.5 font-mono text-xs font-semibold text-foreground">
-                      @{employee.username}
-                    </dd>
-                  </div>
-
-                  {/* Position */}
-                  <div className="pt-3">
-                    <dt className="text-xs font-medium text-muted-foreground">
-                      {translate('auth.position')}
-                    </dt>
-                    <dd className="mt-0.5 text-sm font-medium text-foreground">
-                      {employee.position?.name ?? translate('common.unavailable')}
-                    </dd>
-                  </div>
-
-                  {/* Roles */}
-                  <div className="pt-3">
-                    <dt className="text-xs font-medium text-muted-foreground">
-                      {translate('auth.roles')}
-                    </dt>
-                    <dd className="mt-0.5 text-sm font-semibold text-foreground break-words">
-                      {authorization.roleNames.join(', ') || translate('common.unassigned')}
-                    </dd>
-                  </div>
-
-                  {/* Employee ID */}
-                  <div className="pt-3">
-                    <dt className="text-xs font-medium text-muted-foreground">Mã nhân viên (ID)</dt>
-                    <dd className="mt-0.5 font-mono text-xs text-muted-foreground break-all">
-                      {employee.id}
-                    </dd>
-                  </div>
-                </dl>
-              </section>
-            </CardContent>
-          </Card>
-
-          {/* Security Card: Google OAuth & Security */}
-          <Card className="rounded-2xl border border-border/80 shadow-xs bg-card">
-            <CardHeader className="pb-3 border-b border-border/60">
-              <CardTitle className="flex items-center gap-2 text-sm font-bold text-foreground">
-                <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                  <Lock className="h-4 w-4" />
-                </div>
-                Bảo mật &amp; Liên kết tài khoản
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="pt-4">
-              <GoogleAccount linked={employee.googleLinked} />
-            </CardContent>
-          </Card>
+          <section aria-labelledby="employee-security" className={panel}>
+            <header className="flex items-center gap-3 border-b border-border px-4 py-3 sm:px-5">
+              <span className={sectionIcon}><Lock size={18} aria-hidden="true" /></span>
+              <h2 id="employee-security" className="text-base font-semibold">Bảo mật &amp; Liên kết tài khoản</h2>
+            </header>
+            <div className="p-4 sm:p-5"><GoogleAccount linked={employee.googleLinked} /></div>
+          </section>
         </div>
 
-        {/* Right Column: Permissions Matrix (~65% -> 7 cols) */}
-        <div className="space-y-6 lg:col-span-7">
-          <Card className="rounded-2xl border border-border/80 shadow-xs bg-card">
-            <CardHeader className="pb-4 border-b border-border/60">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <div className="flex items-center gap-2 text-base font-bold text-foreground">
-                    <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                      <Shield className="h-4 w-4" />
-                    </div>
-                    <h2 id="employee-permissions">
-                      Quyền hạn được cấp ({totalPermissions})
-                    </h2>
-                  </div>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Danh mục mã phân quyền kỹ thuật đã được phân bổ cho vai trò của bạn
-                  </p>
-                </div>
-
-                {/* View Mode Switcher */}
-                <div className="inline-flex rounded-lg border border-border/80 bg-muted/40 p-1 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setViewMode('grouped')}
-                    className={`rounded-md px-3 py-1 text-xs font-semibold transition-colors ${
-                      viewMode === 'grouped'
-                        ? 'bg-[#062F29] text-white shadow-xs'
-                        : 'text-muted-foreground hover:text-foreground'
-                    }`}
-                  >
-                    Theo nhóm
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setViewMode('flat')}
-                    className={`rounded-md px-3 py-1 text-xs font-semibold transition-colors ${
-                      viewMode === 'flat'
-                        ? 'bg-[#062F29] text-white shadow-xs'
-                        : 'text-muted-foreground hover:text-foreground'
-                    }`}
-                  >
-                    Tất cả
-                  </button>
-                </div>
+        <section aria-labelledby="employee-permissions" className={cn(panel, 'overflow-hidden')}>
+          <header className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-5">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className={sectionIcon}><Shield size={18} aria-hidden="true" /></span>
+              <h2 id="employee-permissions" className="text-base font-semibold">Quyền hạn được cấp ({totalPermissions})</h2>
+            </div>
+            {totalPermissions > 0 && (
+              <div role="group" aria-label="Cách hiển thị quyền" className="inline-flex shrink-0 gap-1 rounded-lg border border-border bg-muted/40 p-1">
+                <button type="button" aria-pressed={viewMode === 'grouped'} onClick={() => setViewMode('grouped')}
+                  className={cn(viewButton, viewMode === 'grouped' ? 'bg-card text-primary shadow-xs dark:text-emerald-300' : 'text-muted-foreground')}>
+                  Theo nhóm
+                </button>
+                <button type="button" aria-pressed={viewMode === 'flat'} onClick={() => setViewMode('flat')}
+                  className={cn(viewButton, viewMode === 'flat' ? 'bg-card text-primary shadow-xs dark:text-emerald-300' : 'text-muted-foreground')}>
+                  Danh sách
+                </button>
               </div>
+            )}
+          </header>
 
-              {/* Search & Filter Bar */}
-              {totalPermissions > 0 && (
-                <div className="mt-4 space-y-2.5">
-                  <div className="relative">
-                    <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+          {totalPermissions > 0 && (
+            <div className="space-y-3 border-y border-border bg-muted/25 px-4 py-3 sm:px-5">
+              <div className="grid items-end gap-3 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+                <label className="min-w-0 space-y-1.5 text-sm font-medium">
+                  <span className="block">Tìm quyền</span>
+                  <span className="relative block">
+                    <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
                     <Input
-                      type="text"
-                      placeholder="Tìm kiếm mã quyền, tên quyền hoặc mô tả..."
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      className="h-9 pl-9 text-xs bg-background"
+                      type="search" value={searchQuery} placeholder="Tìm theo tên hoặc mã quyền…"
+                      onChange={event => { setSearchQuery(event.target.value); setExpanded({}) }}
+                      className="h-11 pl-9"
                     />
-                  </div>
-
-                  {/* Category Filter Pills */}
-                  {viewMode === 'grouped' && (
-                    <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedCategory('ALL')}
-                        className={`rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${
-                          selectedCategory === 'ALL'
-                            ? 'bg-[#062F29] text-white shadow-xs'
-                            : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'
-                        }`}
-                      >
-                        Tất cả ({filteredKeys.length})
-                      </button>
-                      {groupedPermissions.map((group) => (
-                        <button
-                          key={group.id}
-                          type="button"
-                          onClick={() => setSelectedCategory(group.id)}
-                          className={`rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${
-                            selectedCategory === group.id
-                              ? 'bg-[#062F29] text-white shadow-xs'
-                              : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'
-                          }`}
-                        >
-                          {group.name} ({group.keys.length})
-                        </button>
-                      ))}
-                    </div>
-                  )}
+                  </span>
+                </label>
+                <label className="min-w-0 space-y-1.5 text-sm font-medium">
+                  <span className="block">Nhóm quyền</span>
+                  <select value={selectedCategory} className="h-11 w-full min-w-0 rounded-lg border border-input bg-card px-3 text-sm"
+                    onChange={event => { setSelectedCategory(event.target.value); setExpanded({}) }}>
+                    <option value="ALL">Tất cả nhóm</option>
+                    {groups.map(group => <option key={group.id} value={group.id}>{group.name} ({group.keys.length})</option>)}
+                  </select>
+                </label>
+              </div>
+              {(term || selectedCategory !== 'ALL') && (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p role="status" className="text-xs tabular-nums text-muted-foreground">{visibleKeys.length} quyền phù hợp</p>
+                  <Button type="button" variant="ghost" size="sm" onClick={() => { setSearchQuery(''); setSelectedCategory('ALL'); setExpanded({}) }}>
+                    Bỏ bộ lọc
+                  </Button>
                 </div>
               )}
-            </CardHeader>
+            </div>
+          )}
 
-            <CardContent className="pt-5">
-              <section aria-labelledby="employee-permissions" className="space-y-4">
-                {totalPermissions === 0 ? (
-                  <p className="text-sm text-muted-foreground">{translate('auth.noPermissions')}</p>
-                ) : filteredKeys.length === 0 ? (
-                  <div className="rounded-2xl border border-dashed border-border py-10 text-center">
-                    <KeyRound className="mx-auto h-8 w-8 text-muted-foreground/60" />
-                    <p className="mt-2 text-sm font-semibold text-foreground">
-                      Không tìm thấy quyền hạn nào
-                    </p>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      Không có mã quyền nào khớp với từ khóa "{searchQuery}"
-                    </p>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setSearchQuery('')}
-                      className="mt-3 text-xs"
-                    >
-                      Xóa bộ lọc
-                    </Button>
-                  </div>
-                ) : viewMode === 'flat' ? (
-                  /* Flat View: Wrap of all filtered badges */
-                  <div className="flex flex-wrap gap-2">
-                    {filteredKeys.map((key) => (
-                      <span
-                        key={key}
-                        className="text-xs px-2.5 py-1 rounded-lg bg-muted/60 border border-border/70 text-foreground hover:bg-muted transition-colors break-words"
-                      >
-                        {getPermissionLabel(key, language)}
-                      </span>
-                    ))}
-                  </div>
-                ) : (
-                  /* Grouped View: Categorized domain cards with accordion */
-                  <div className="space-y-3.5">
-                    {displayedCategoryGroups.map((group) => {
-                      const Icon = group.icon
-                      const isCollapsed = Boolean(collapsedCategories[group.id])
-
-                      return (
-                        <div
-                          key={group.id}
-                          className="rounded-2xl border border-border/80 bg-card p-4 transition-all shadow-2xs hover:border-primary/30"
-                        >
-                          <div
-                            className="flex items-center justify-between cursor-pointer select-none"
-                            onClick={() => toggleCategoryCollapse(group.id)}
-                          >
-                            <div className="flex items-center gap-3">
-                              <div
-                                className={`flex h-8 w-8 items-center justify-center rounded-xl border text-xs font-bold ${group.bgLight} ${group.color}`}
-                              >
-                                <Icon className="h-4 w-4" />
-                              </div>
-                              <div>
-                                <span className="text-sm font-bold text-foreground">
-                                  {group.name}
-                                </span>
-                                <span className="text-xs text-muted-foreground block font-normal">
-                                  {group.keys.length} quyền khả dụng
-                                </span>
-                              </div>
-                            </div>
-
-                            <div className="flex items-center gap-2">
-                              <Badge
-                                variant="outline"
-                                className="text-[11px] font-mono font-semibold"
-                              >
-                                {group.keys.length}
-                              </Badge>
-                              <button
-                                type="button"
-                                aria-label={isCollapsed ? 'Mở rộng nhóm' : 'Thu gọn nhóm'}
-                                className="text-muted-foreground hover:text-foreground p-1"
-                              >
-                                {isCollapsed ? (
-                                  <ChevronDown className="h-4 w-4" />
-                                ) : (
-                                  <ChevronUp className="h-4 w-4" />
-                                )}
-                              </button>
-                            </div>
-                          </div>
-
-                          {!isCollapsed && (
-                            <div className="mt-3.5 pt-3 border-t border-border/60 flex flex-wrap gap-1.5">
-                              {group.keys.map((key) => (
-                                <span
-                                  key={key}
-                                  className="text-[11px] px-2 py-1 rounded-md bg-muted/50 border border-border/60 text-foreground/90 hover:bg-muted transition-colors break-words"
-                                >
-                                  {getPermissionLabel(key, language)}
-                                </span>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      )
-                    })}
-                  </div>
-                )}
-              </section>
-            </CardContent>
-          </Card>
-        </div>
+          <div className="p-4 sm:p-5">
+            {totalPermissions === 0 ? (
+              <p className="py-6 text-center text-sm text-muted-foreground">{translate('auth.noPermissions')}</p>
+            ) : visibleKeys.length === 0 ? (
+              <div className="space-y-2 py-8 text-center">
+                <Search size={24} aria-hidden="true" className="mx-auto text-muted-foreground" />
+                <p className="font-medium">Không tìm thấy quyền phù hợp</p>
+                <p className="text-sm text-muted-foreground">Thử đổi từ khóa hoặc chọn nhóm khác.</p>
+              </div>
+            ) : viewMode === 'flat' ? (
+              <ul className="divide-y divide-border rounded-xl border border-border">
+                {visibleKeys.map(key => (
+                  <li key={key} className="min-w-0 space-y-0.5 px-3 py-2.5">
+                    <p className="break-words text-sm font-medium">{getPermissionLabel(key, language)}</p>
+                    <code className="block break-all text-xs text-muted-foreground">{key}</code>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <div className="space-y-2">
+                {visibleGroups.map((group, index) => {
+                  const Icon = group.icon
+                  const isOpen = expanded[group.id] ?? (Boolean(term) || index === 0)
+                  const groupId = id + '-' + group.id
+                  return (
+                    <div key={group.id} className="overflow-hidden rounded-xl border border-border">
+                      <h3>
+                        <button type="button" aria-expanded={isOpen} aria-controls={groupId}
+                          onClick={() => setExpanded(previous => ({ ...previous, [group.id]: !isOpen }))}
+                          className="flex min-h-12 w-full min-w-0 items-center gap-2.5 px-3 py-2.5 text-left hover:bg-muted/40 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary">
+                          <span className={cn('grid size-8 shrink-0 place-items-center rounded-lg border', group.bgLight, group.color)}>
+                            <Icon size={16} aria-hidden="true" />
+                          </span>
+                          <span className="min-w-0 flex-1 break-words text-sm font-semibold">{group.name}</span>
+                          <Badge variant="outline" className="shrink-0 tabular-nums">{group.keys.length}</Badge>
+                          <ChevronDown size={16} aria-hidden="true" className={cn('shrink-0 text-muted-foreground', isOpen && 'rotate-180')} />
+                        </button>
+                      </h3>
+                      <div id={groupId} hidden={!isOpen} className="border-t border-border bg-muted/20 p-3">
+                        <ul className="flex flex-wrap gap-1.5">
+                          {group.keys.map(key => (
+                            <li key={key} className="max-w-full rounded-md border border-border bg-card px-2 py-1 text-xs [overflow-wrap:anywhere]" title={key}>
+                              {getPermissionLabel(key, language)}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+        </section>
       </div>
     </div>
   )

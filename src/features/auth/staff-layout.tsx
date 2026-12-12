@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { useMemo, useRef, useState } from 'react'
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate, useOutletContext } from 'react-router-dom'
 import { AppErrorBoundary } from '@/shared/ui/error-boundary'
+import { roleLabel } from '@/shared/auth/role-label'
 import {
   Coffee,
   ExternalLink,
@@ -147,7 +148,7 @@ export function StaffLayout() {
   }
 
   const permissions = session.data.authorization.permissionKeys
-  const roleNames = session.data.authorization.roleNames.join(', ') || translate('common.unassigned')
+  const roleNames = session.data.authorization.roleNames.map(name => roleLabel(translate, name)).join(', ') || translate('common.unassigned')
   const groupedNav = visibleGroupedStaffDestinations(permissions)
   const flatVisible = visibleStaffDestinations(permissions)
 

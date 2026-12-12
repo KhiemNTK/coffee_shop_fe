@@ -1,5 +1,6 @@
 import { useId, useRef, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
+import { Coffee, LoaderCircle } from 'lucide-react'
 import {
   type AdminMenuItem,
   type AdminMenuItemDetail,
@@ -9,7 +10,7 @@ import {
   deleteMenuItem,
 } from '../menu.admin.api'
 import { ApiError, errorMessage } from '../../../shared/api/client'
-import { Button, Input, Dialog, DialogFooter, DialogHeader, DialogTitle } from '../../../shared/ui'
+import { Button, Input, Textarea, Dialog, DialogFooter, DialogHeader, DialogTitle } from '../../../shared/ui'
 import { CatalogPicker, type CatalogSelection } from './catalog-picker'
 import { menuImageUrlSchema } from '../menu.api'
 import { MenuImageField } from './menu-image-field'
@@ -36,17 +37,22 @@ export function EditMenuItemModal(props: ItemModalProps & { item: AdminMenuItem 
   })
   if (!query.isSuccess || query.isFetching)
     return (
-      <Dialog open onClose={props.onClose}>
-        <h2 className="pr-8 text-lg font-semibold">Cập nhật thông tin món</h2>
+      <Dialog open onClose={props.onClose} maxWidth="xl" className="rounded-2xl">
+        <DialogHeader>
+          <DialogTitle>Cập nhật thông tin món</DialogTitle>
+        </DialogHeader>
         {query.isFetching ? (
-          <p role="status">Đang tải món…</p>
+          <p role="status" className="flex min-h-24 items-center gap-2 text-sm text-muted-foreground">
+            <LoaderCircle size={17} className="motion-safe:animate-spin" aria-hidden="true" />
+            Đang tải món…
+          </p>
         ) : (
-          <>
-            <p role="alert">{errorMessage(query.error)}</p>
-            <Button variant="outline" onClick={() => void query.refetch()}>
+          <div className="space-y-3">
+            <p role="alert" className="break-words text-sm text-destructive">{errorMessage(query.error)}</p>
+            <Button variant="outline" type="button" onClick={() => void query.refetch()}>
               Tải lại món
             </Button>
-          </>
+          </div>
         )}
       </Dialog>
     )
@@ -86,20 +92,33 @@ function MenuItemEditor({
         : createMenuItem(payload as Parameters<typeof createMenuItem>[0]),
     onSuccess: props.onSuccess,
     onSettled: props.onSettled,
-    onError: (error) => setUncertain(!(error instanceof ApiError) || error.status >= 500),
+    onError: (error) => {
+      setUncertain(!(error instanceof ApiError) || error.status >= 500)
+      requestAnimationFrame(() => errorRef.current?.focus())
+    },
   })
   return (
     <Dialog
       open
+      maxWidth="xl"
+      className="flex w-[calc(100%-1rem)] max-h-[calc(100dvh-1rem)] flex-col overflow-hidden rounded-2xl p-0 sm:w-[calc(100%-2rem)] sm:max-h-[calc(100dvh-2rem)]"
       onClose={() => {
         if (!mutation.isPending && !imageUploading) props.onClose()
       }}
     >
-      <DialogHeader>
-        <DialogTitle>{initial ? 'Cập nhật thông tin món' : 'Tạo món mới'}</DialogTitle>
+      <DialogHeader className="mb-0 shrink-0 border-b border-border px-4 py-4 pr-12 sm:px-6 sm:pr-14">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary dark:text-emerald-300">
+            <Coffee size={20} aria-hidden="true" />
+          </span>
+          <div className="min-w-0 space-y-1">
+            <DialogTitle>{initial ? 'Cập nhật thông tin món' : 'Tạo món mới'}</DialogTitle>
+            {initial && <p className="break-words text-sm text-muted-foreground">{initial.name}</p>}
+          </div>
+        </div>
       </DialogHeader>
       <form
-        className="space-y-4"
+        className="flex min-h-0 flex-1 flex-col"
         onSubmit={(event) => {
           event.preventDefault()
           if (mutation.isPending || imageUploading || imagePending || uncertain) return
@@ -143,102 +162,110 @@ function MenuItemEditor({
           else props.onClose()
         }}
       >
-        {validation && (
-          <p ref={errorRef} tabIndex={-1} role="alert" className="text-sm text-destructive">
-            {validation}
-          </p>
-        )}
-        <fieldset
-          disabled={mutation.isPending || imageUploading || uncertain}
-          className="space-y-4"
-        >
-          <div className="space-y-1">
-            <label htmlFor={`${id}-name`} className="text-sm font-medium">
-              Tên món
-            </label>
-            <Input
-              id={`${id}-name`}
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              required
-              maxLength={160}
-            />
-          </div>
-          <div className="space-y-1">
-            <label htmlFor={`${id}-description`} className="text-sm font-medium">
-              Mô tả món
-            </label>
-            <textarea
-              id={`${id}-description`}
-              className="w-full rounded-md border border-border p-2 text-sm"
-              rows={3}
-              value={description}
-              maxLength={1000}
-              onChange={(event) => setDescription(event.target.value)}
-            />
-          </div>
-          <MenuImageField
-            id={`${id}-image`}
-            employeeId={props.employeeId}
-            purpose={initial ? 'update' : 'create'}
-            value={imageUrl}
-            onChange={setImageUrl}
-            onBusyChange={setImageUploading}
-            onPendingChange={setImagePending}
-            disabled={mutation.isPending || uncertain}
-          />
-          <div className="space-y-1">
-            <label htmlFor={`${id}-price`} className="text-sm font-medium">
-              Đơn giá (VNĐ)
-            </label>
-            <Input
-              id={`${id}-price`}
-              type="text"
-              inputMode="decimal"
-              value={price}
-              onChange={(event) => setPrice(event.target.value)}
-              required
-              maxLength={18}
-            />
-          </div>
-          <CatalogPicker
-            employeeId={props.employeeId}
-            resource="category"
-            label="Danh mục món"
-            selected={category}
-            onChange={setCategory}
-            required
-            emptyLabel="Chọn danh mục"
-          />
-          {props.canReadStations ? (
-            <CatalogPicker
-              employeeId={props.employeeId}
-              resource="station"
-              label="Quầy chế biến phụ trách"
-              selected={station}
-              onChange={setStation}
-              emptyLabel="Không gán quầy cụ thể"
-            />
-          ) : (
-            initial?.kitchenStation && (
-              <p className="text-sm">Quầy chế biến: {initial.kitchenStation.name}</p>
-            )
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain bg-muted/20 p-4 sm:p-6">
+          {(validation || mutation.error) && (
+            <p ref={errorRef} tabIndex={-1} role="alert" className="rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive">
+              {validation || errorMessage(mutation.error)}
+            </p>
           )}
-        </fieldset>
-        {mutation.error && (
-          <p role="alert" className="text-sm text-destructive">
-            {errorMessage(mutation.error)}
-          </p>
-        )}
-        {uncertain && (
-          <p role="alert" className="text-sm">
-            Chưa xác định kết quả lưu món.
-          </p>
-        )}
-        <DialogFooter>
+          <fieldset
+            disabled={mutation.isPending || imageUploading || uncertain}
+            className="min-w-0"
+          >
+            <div className="grid min-w-0 items-start gap-4 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+              <div className="min-w-0 space-y-4">
+                <section className="min-w-0 space-y-4 rounded-xl border border-border bg-card p-4" aria-labelledby={`${id}-details-title`}>
+                  <h3 id={`${id}-details-title`} className="font-semibold">Thông tin cơ bản</h3>
+                  <div className="space-y-1">
+                    <label htmlFor={`${id}-name`} className="text-sm font-medium">
+                      Tên món
+                    </label>
+                    <Input
+                      id={`${id}-name`}
+                      value={name}
+                      onChange={(event) => setName(event.target.value)}
+                      required
+                      maxLength={160}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label htmlFor={`${id}-description`} className="text-sm font-medium">
+                      Mô tả món
+                    </label>
+                    <Textarea
+                      id={`${id}-description`}
+                      className="min-h-24 resize-y"
+                      rows={3}
+                      value={description}
+                      maxLength={1000}
+                      onChange={(event) => setDescription(event.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label htmlFor={`${id}-price`} className="text-sm font-medium">
+                      Đơn giá (VNĐ)
+                    </label>
+                    <Input
+                      id={`${id}-price`}
+                      type="text"
+                      inputMode="decimal"
+                      value={price}
+                      onChange={(event) => setPrice(event.target.value)}
+                      required
+                      maxLength={18}
+                    />
+                  </div>
+                </section>
+                <section className="min-w-0 space-y-4 rounded-xl border border-border bg-card p-4" aria-labelledby={`${id}-catalog-title`}>
+                  <h3 id={`${id}-catalog-title`} className="font-semibold">Phân loại và chế biến</h3>
+                  <CatalogPicker
+                    employeeId={props.employeeId}
+                    resource="category"
+                    label="Danh mục món"
+                    selected={category}
+                    onChange={setCategory}
+                    required
+                    emptyLabel="Chọn danh mục"
+                  />
+                  {props.canReadStations ? (
+                    <CatalogPicker
+                      employeeId={props.employeeId}
+                      resource="station"
+                      label="Quầy chế biến phụ trách"
+                      selected={station}
+                      onChange={setStation}
+                      emptyLabel="Không gán quầy cụ thể"
+                    />
+                  ) : (
+                    initial?.kitchenStation && (
+                      <p className="break-words text-sm text-muted-foreground">Quầy chế biến: {initial.kitchenStation.name}</p>
+                    )
+                  )}
+                </section>
+              </div>
+              <MenuImageField
+                id={`${id}-image`}
+                employeeId={props.employeeId}
+                purpose={initial ? 'update' : 'create'}
+                value={imageUrl}
+                onChange={setImageUrl}
+                onBusyChange={setImageUploading}
+                onPendingChange={setImagePending}
+                disabled={mutation.isPending || uncertain}
+              />
+            </div>
+          </fieldset>
+          {uncertain && (
+            <p role="alert" className="rounded-lg border border-border bg-card p-3 text-sm">
+              Chưa xác định kết quả lưu món.
+            </p>
+          )}
+        </div>
+        <DialogFooter className="mt-0 shrink-0 bg-card px-4 py-3 sm:px-6">
           <Button
             type="button"
             variant="outline"
+            className="min-h-11"
             disabled={mutation.isPending || imageUploading}
             onClick={props.onClose}
           >
@@ -246,13 +273,14 @@ function MenuItemEditor({
           </Button>
           {uncertain ? (
             onReload && (
-              <Button type="button" onClick={onReload}>
+              <Button type="button" className="min-h-11" onClick={onReload}>
                 Đọc lại món
               </Button>
             )
           ) : (
             <Button
               type="submit"
+              className="min-h-11 sm:min-w-36"
               disabled={mutation.isPending || imageUploading || imagePending || !category}
             >
               {mutation.isPending ? 'Đang lưu…' : initial ? 'Lưu thay đổi' : 'Tạo món'}

@@ -357,7 +357,7 @@ test.describe('Staff Employees and Roles Management', () => {
     ).toBeVisible()
 
     // Select MANAGER role
-    await page.getByText('MANAGER').click()
+    await page.getByRole('dialog').getByText('Quản lý cửa hàng', { exact: true }).click()
     await page
       .getByRole('button', { name: 'Lưu vai trò' })
       .click({ force: true })
@@ -388,8 +388,8 @@ test.describe('Staff Employees and Roles Management', () => {
 
     // Switch to Roles tab
     await page.getByRole('button', { name: /Vai trò & Quyền hạn/ }).click()
-    await expect(page.getByRole('heading', { name: 'OWNER' })).toBeVisible()
-    await expect(page.getByRole('heading', { name: 'MANAGER' })).toBeVisible()
-    await expect(page.getByRole('heading', { name: 'CASHIER' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Chủ sở hữu' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Quản lý cửa hàng' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Thu ngân' })).toBeVisible()
   })
 })

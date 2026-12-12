@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { roleLabel } from '@/shared/auth/role-label'
 import type { ReactNode } from 'react'
 import { useQuery, type UseQueryResult } from '@tanstack/react-query'
 import { Link, useOutletContext } from 'react-router-dom'
@@ -175,7 +176,7 @@ export default function StaffHome() {
                   key={role}
                   className="rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-semibold text-muted-foreground border border-border/60"
                 >
-                  {role}
+                  {roleLabel(translate, role)}
                 </span>
               ))}
             </div>

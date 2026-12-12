@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useOutletContext } from 'react-router-dom'
-import { Copy, Pencil, Plus, ShieldCheck, Trash2, RefreshCw } from 'lucide-react'
+import { Copy, Pencil, Plus, Search, ShieldCheck, Trash2, RefreshCw } from 'lucide-react'
 import {
   deleteRole,
   getAllPermissions,
@@ -14,18 +14,21 @@ import {
 } from '../employees.api'
 import { sessionKey, type Session } from '../../auth/session'
 import { errorMessage } from '@/shared/api/client'
-import { Button, Badge, Dialog, Input } from '@/shared/ui'
+import { roleDescription, roleLabel } from '@/shared/auth/role-label'
+import { Button, Badge, Dialog, DialogFooter, DialogHeader, DialogTitle, Input, Textarea, cn } from '@/shared/ui'
 import { UnsavedChangesDialog } from '@/shared/ui/unsaved-changes-dialog'
 import { groupPermissions, isSensitivePermission, permissionLabel } from '../permission-groups'
 
 export function RolesTab({
   roles,
   isLoadingRoles,
+  hasRolesError,
   canManagePermissions,
   onToast,
 }: {
   roles: Role[]
   isLoadingRoles: boolean
+  hasRolesError: boolean
   canManagePermissions: boolean
   onToast: (message: string) => void
 }) {
@@ -39,6 +42,15 @@ export function RolesTab({
   const [editing, setEditing] = useState<Role | 'new' | null>(null)
   const [template, setTemplate] = useState<Role | undefined>()
   const [deleting, setDeleting] = useState<Role | null>(null)
+  const [searchRoles, setSearchRoles] = useState('')
+  const [roleKind, setRoleKind] = useState('all')
+  const needle = searchRoles.trim().toLocaleLowerCase('vi')
+  const visibleRoles = roles.filter(role => (
+    (roleKind === 'all' || Boolean(role.isSystemRole) === (roleKind === 'system')) &&
+    [role.name, roleLabel(t, role.name, role.isSystemRole === true), roleDescription(t, role)]
+      .some(value => value.toLocaleLowerCase('vi').includes(needle))
+  ))
+  const hasFilters = Boolean(needle || roleKind !== 'all')
   const remove = useMutation({
     mutationFn: (id: string) => deleteRole(id),
     onSuccess: () => {
@@ -48,91 +60,123 @@ export function RolesTab({
     },
   })
   return (
-    <section className="space-y-4">
-      {can('/roles_create') && (
-        <Button onClick={() => {
-          setTemplate(undefined)
-          setEditing('new')
-        }}>
-          <Plus size={16} />
-          {t("roles.add")}
-        </Button>
-      )}
-      {isLoadingRoles ? (
-        <p role="status">{t("roles.loading")}</p>
-      ) : roles.length === 0 ? (
-        <p>{t("roles.empty")}</p>
-      ) : (
-        <div className="divide-y border-y">
-          {roles.map((role) => (
-            <div
-              key={role.id}
-              className="flex flex-wrap items-center justify-between gap-3 py-4"
-            >
-              <div className="min-w-0">
-                <h3 className="break-words font-semibold">{role.name}</h3>
-                <p className="break-words text-sm text-muted-foreground">
-                  {role.description}
+    <section aria-labelledby="role-catalog-title" className="min-w-0 space-y-4">
+      <div className="min-w-0 overflow-hidden rounded-2xl border border-border bg-card shadow-xs">
+        <header className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-5">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary dark:text-emerald-300">
+              <ShieldCheck size={20} aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <h2 id="role-catalog-title" className="text-lg font-semibold">{t('roles.catalogTitle')}</h2>
+              {!isLoadingRoles && !hasRolesError && (
+                <p className="mt-0.5 text-sm tabular-nums text-muted-foreground">
+                  {t('roles.catalogCount', { shown: visibleRoles.length, total: roles.length })}
                 </p>
-                {role.isSystemRole && <Badge variant="outline">{t("roles.system")}</Badge>}
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {canCopy && (
-                  <Button
-                    variant="outline"
-                    aria-label={t('roles.copyLabel', { name: role.name })}
-                    title={t('roles.copyLabel', { name: role.name })}
-                    onClick={() => {
-                      setTemplate(role)
-                      setEditing('new')
-                    }}
-                  >
-                    <Copy size={16} />
-                  </Button>
-                )}
-                {can('/roles_permissions_read') && (
-                  <Button
-                    variant="outline"
-                    onClick={() => setPermissionsFor(role)}
-                  >
-                    <ShieldCheck size={16} />
-                    {canManagePermissions &&
-                    can('/permissions_read') &&
-                    !role.isSystemRole
-                      ? t("roles.manage")
-                      : t("roles.view")}
-                  </Button>
-                )}
-                {!role.isSystemRole && can('/roles_update') && (
-                  <Button
-                    variant="outline"
-                    aria-label={t('roles.edit') + ' ' + role.name}
-                    title={t("roles.edit")}
-                    onClick={() => {
-                      setTemplate(undefined)
-                      setEditing(role)
-                    }}
-                  >
-                    <Pencil size={16} />
-                  </Button>
-                )}
-                {!role.isSystemRole && can('/roles_delete') && (
-                  <Button
-                    variant="outline"
-                    aria-label={t('roles.delete') + ' ' + role.name}
-                    title={t("roles.delete")}
-                    onClick={() => {
-                      setDeleting(role)
-                      remove.reset()
-                    }}
-                  >
-                    <Trash2 size={16} />
-                  </Button>
-                )}
-              </div>
+              )}
             </div>
-          ))}
-        </div>
+          </div>
+          {can('/roles_create') && (
+            <Button type="button" className="min-h-11" onClick={() => { setTemplate(undefined); setEditing('new') }}>
+              <Plus size={16} aria-hidden="true" />
+              {t('roles.add')}
+            </Button>
+          )}
+        </header>
+        {!isLoadingRoles && !hasRolesError && roles.length > 0 && (
+          <div className="flex flex-wrap items-end gap-3 border-t border-border bg-muted/25 px-4 py-3 sm:px-5">
+            <label className="min-w-0 basis-full space-y-1.5 text-sm font-medium sm:max-w-lg sm:flex-1 sm:basis-56">
+              <span className="block">{t('roles.searchRole')}</span>
+              <span className="relative block">
+                <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                <Input type="search" value={searchRoles} onChange={event => setSearchRoles(event.target.value)}
+                  className="h-11 pl-9" placeholder={t('roles.searchRole')} />
+              </span>
+            </label>
+            <label className="min-w-0 flex-1 basis-40 space-y-1.5 text-sm font-medium sm:max-w-56">
+              <span className="block">{t('roles.kind')}</span>
+              <select value={roleKind} onChange={event => setRoleKind(event.target.value)}
+                className="h-11 w-full rounded-lg border border-input bg-card px-3 text-sm">
+                <option value="all">{t('roles.allKinds')}</option>
+                <option value="system">{t('roles.system')}</option>
+                <option value="custom">{t('roles.custom')}</option>
+              </select>
+            </label>
+            {hasFilters && (
+              <Button type="button" variant="ghost" className="min-h-11"
+                onClick={() => { setSearchRoles(''); setRoleKind('all') }}>
+                {t('roles.clearFilters')}
+              </Button>
+            )}
+          </div>
+        )}
+        {isLoadingRoles && <p role="status" className="border-t border-border p-5 text-sm text-muted-foreground">{t('roles.loading')}</p>}
+        {!isLoadingRoles && !hasRolesError && visibleRoles.length === 0 && (
+          <div className="space-y-2 border-t border-border px-4 py-10 text-center">
+            <Search size={24} aria-hidden="true" className="mx-auto text-muted-foreground" />
+            <p className="font-medium">{t(hasFilters ? 'roles.noMatchingRole' : 'roles.empty')}</p>
+          </div>
+        )}
+      </div>
+
+      {!isLoadingRoles && !hasRolesError && visibleRoles.length > 0 && (
+        <ul className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
+          {visibleRoles.map(role => {
+            const name = roleLabel(t, role.name, role.isSystemRole === true)
+            const description = roleDescription(t, role)
+            const canEdit = !role.isSystemRole && can('/roles_update')
+            const canDelete = !role.isSystemRole && can('/roles_delete')
+            const canView = can('/roles_permissions_read')
+            return (
+              <li key={role.id} className="flex min-w-0 flex-col rounded-xl border border-border bg-card shadow-xs">
+                <div className="flex min-w-0 flex-1 items-start gap-3 p-4 sm:p-5">
+                  <span className={cn('grid size-9 shrink-0 place-items-center rounded-lg',
+                    role.isSystemRole ? 'bg-primary/10 text-primary dark:text-emerald-300' : 'bg-muted text-muted-foreground')}>
+                    <ShieldCheck size={18} aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <div className="flex flex-wrap items-start gap-2">
+                      <h3 className="min-w-0 break-words font-semibold">{name}</h3>
+                      <Badge variant={role.isSystemRole ? 'secondary' : 'outline'}>{t(role.isSystemRole ? 'roles.system' : 'roles.custom')}</Badge>
+                    </div>
+                    {description && <p className="break-words text-sm leading-relaxed text-muted-foreground">{description}</p>}
+                  </div>
+                </div>
+                {(canCopy || canView || canEdit || canDelete) && (
+                  <div className="flex flex-wrap items-center gap-2 border-t border-border px-4 py-3 sm:px-5">
+                    {canCopy && (
+                      <Button type="button" variant="ghost" size="icon" className="size-10"
+                        aria-label={t('roles.copyLabel', { name })} title={t('roles.copyLabel', { name })}
+                        onClick={() => { setTemplate(role); setEditing('new') }}>
+                        <Copy size={16} aria-hidden="true" />
+                      </Button>
+                    )}
+                    {canView && (
+                      <Button type="button" variant="outline" size="sm" className="min-h-10" onClick={() => setPermissionsFor(role)}>
+                        <ShieldCheck size={16} aria-hidden="true" />
+                        {t(canManagePermissions && can('/permissions_read') && !role.isSystemRole ? 'roles.manage' : 'roles.view')}
+                      </Button>
+                    )}
+                    {canEdit && (
+                      <Button type="button" variant="ghost" size="icon" className="size-10"
+                        aria-label={t('roles.edit') + ' ' + name} title={t('roles.edit')}
+                        onClick={() => { setTemplate(undefined); setEditing(role) }}>
+                        <Pencil size={16} aria-hidden="true" />
+                      </Button>
+                    )}
+                    {canDelete && (
+                      <Button type="button" variant="ghost" size="icon" className="ml-auto size-10 text-destructive hover:text-destructive"
+                        aria-label={t('roles.delete') + ' ' + name} title={t('roles.delete')}
+                        onClick={() => { setDeleting(role); remove.reset() }}>
+                        <Trash2 size={16} aria-hidden="true" />
+                      </Button>
+                    )}
+                  </div>
+                )}
+              </li>
+            )
+          })}
+        </ul>
       )}
       {permissionsFor && can('/roles_permissions_read') && (
         <RolePermissions
@@ -154,25 +198,30 @@ export function RolesTab({
       {deleting && can('/roles_delete') && (
         <Dialog
           open
+          maxWidth="sm"
+          className="rounded-2xl"
           onClose={() => {
             if (!remove.isPending) setDeleting(null)
           }}
         >
-          <h2 className="pr-8 text-lg font-semibold">
+          <DialogTitle className="break-words pr-8">
             {t("roles.delete")} {deleting.name}?
-          </h2>
-          <p className="my-3 text-sm">
+          </DialogTitle>
+          <p className="my-3 text-sm leading-relaxed text-muted-foreground">
             {t('roles.deleteWarning')}
           </p>
-          {remove.isError && <p role="alert">{errorMessage(remove.error)}</p>}
-          <Button
-            variant="destructive"
-            disabled={remove.isPending}
-            onClick={() => remove.mutate(deleting.id)}
-          >
-            <Trash2 size={16} />
-            {t("roles.confirmDelete")}
-          </Button>
+          {remove.isError && <p role="alert" className="break-words text-sm text-destructive">{errorMessage(remove.error)}</p>}
+          <DialogFooter>
+            <Button type="button" variant="outline" disabled={remove.isPending} onClick={() => setDeleting(null)}>{t('roles.cancel')}</Button>
+            <Button
+              variant="destructive"
+              disabled={remove.isPending}
+              onClick={() => remove.mutate(deleting.id)}
+            >
+              <Trash2 size={16} />
+              {t("roles.confirmDelete")}
+            </Button>
+          </DialogFooter>
         </Dialog>
       )}
     </section>
@@ -226,8 +275,9 @@ function RoleForm({
   })
   const [reviewRequired, setReviewRequired] = useState(false)
   const [name, setName] = useState(role?.name ?? '')
-  const [description, setDescription] = useState(role?.description ?? template?.description ?? '')
-  const dirty = name.trim() !== (role?.name ?? '') || description.trim() !== (role?.description ?? template?.description ?? '')
+  const initialDescription = role?.description ?? (template ? roleDescription(t, template) : '')
+  const [description, setDescription] = useState(initialDescription)
+  const dirty = name.trim() !== (role?.name ?? '') || description.trim() !== initialDescription
   const grants = new Set(authorization.permissionKeys)
   const withinScope = source.data?.rolePermissions.every(({ permission }) => grants.has(permission.key))
   const ready = !reviewRequired && (!role || Boolean(role.updatedAt)) &&
@@ -271,10 +321,10 @@ function RoleForm({
         }}
       >
         <h2 className="pr-8 text-lg font-semibold">
-          {template ? t('roles.copyTitle', { name: template.name }) : role ? t("roles.edit") : t("roles.add")}
+          {template ? t('roles.copyTitle', { name: roleLabel(t, template.name, template.isSystemRole === true) }) : role ? t("roles.edit") : t("roles.add")}
         </h2>
-        <fieldset disabled={mutation.isPending} className="space-y-3">
-          <label className="block">
+        <fieldset disabled={mutation.isPending} className="space-y-4 rounded-xl border border-border bg-muted/25 p-4">
+          <label className="block space-y-1.5 text-sm font-medium">
             {t("roles.name")}
             <Input
               name="name"
@@ -284,10 +334,11 @@ function RoleForm({
               maxLength={100}
             />
           </label>
-          <label className="block">
+          <label className="block space-y-1.5 text-sm font-medium">
             {t("roles.description")}
-            <Input
+            <Textarea
               name="description"
+              rows={3}
               value={description}
               onChange={event => setDescription(event.target.value)}
               maxLength={500}
@@ -327,9 +378,11 @@ function RoleForm({
         {role && reviewRequired && <Button type="button" variant="outline" onClick={onReload}>
           <RefreshCw size={16} /> {t('roles.reloadMetadata')}
         </Button>}
-        <Button type="submit" disabled={mutation.isPending || !ready}>
-          {t("roles.save")}
-        </Button>
+        <DialogFooter>
+          <Button type="submit" className="min-h-11" isLoading={mutation.isPending} disabled={mutation.isPending || !ready}>
+            {t("roles.save")}
+          </Button>
+        </DialogFooter>
       </form>
     </UnsavedChangesDialog>
   )
@@ -413,159 +466,172 @@ function RolePermissions({
   return (
     <UnsavedChangesDialog
       open
-      maxWidth="lg"
+      maxWidth="xl"
+      className="flex flex-col overflow-hidden rounded-2xl p-0"
       dirty={dirty}
       blocked={mutation.isPending}
       onClose={onClose}
     >
-      <h2 className="pr-8 text-lg font-semibold">
-        {t("roles.permissionsTitle")} {role.name}
-      </h2>
-      {(query.isPending || (canReadCatalog && catalog.isPending)) && (
-        <p role="status">{t("roles.permissionsLoading")}</p>
-      )}
-      {(query.isError || (canReadCatalog && catalog.isError)) && (
-        <div role="alert" className="space-y-2 py-3">
-          <p>{errorMessage(query.error || catalog.error)}</p>
+      <DialogHeader className="mb-0 shrink-0 border-b border-border px-4 py-4 pr-12 sm:px-6 sm:pr-14">
+        <DialogTitle className="break-words">{t("roles.permissionsTitle")} {roleLabel(t, role.name, role.isSystemRole === true)}</DialogTitle>
+      </DialogHeader>
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain bg-muted/20 px-4 py-4 sm:px-6">
+        {(query.isPending || (canReadCatalog && catalog.isPending)) && (
+          <p role="status">{t("roles.permissionsLoading")}</p>
+        )}
+        {(query.isError || (canReadCatalog && catalog.isError)) && (
+          <div role="alert" className="space-y-2 py-3">
+            <p>{errorMessage(query.error || catalog.error)}</p>
+            <Button
+              variant="outline"
+              onClick={() => {
+                void query.refetch()
+                if (canReadCatalog) void catalog.refetch()
+              }}
+            >
+              <RefreshCw size={16} />
+              {t("roles.retry")}
+            </Button>
+          </div>
+        )}
+        {query.isSuccess && !query.data.canManagePermissions && (
+          <p role="status" className="rounded-lg border border-border bg-card p-3 text-sm text-muted-foreground">
+            {t("roles.protected")}
+          </p>
+        )}
+        <div className="space-y-3 rounded-xl border border-border bg-card p-3 sm:p-4">
+          <label className="block space-y-1.5 text-sm font-medium">
+            {t("roles.search")}
+            <Input
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+          </label>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm tabular-nums text-muted-foreground">
+              {ids.length} {t("roles.selectedCount")}
+            </p>
+            <label className="flex items-center gap-2 text-sm text-muted-foreground">
+              <input type="checkbox" className="size-4 accent-primary" checked={showKeys} onChange={(event) => setShowKeys(event.target.checked)} />
+              {t('permissions.showKeys')}
+            </label>
+          </div>
+        </div>
+        <div className="space-y-4">
+          {grouped.map(([label, permissions]) => (
+            <fieldset
+              key={label}
+              disabled={!ready || mutation.isPending}
+              className="min-w-0 rounded-xl border border-border bg-card p-3"
+            >
+              <legend className="px-1 text-sm font-semibold">{label}</legend>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {permissions.map((permission) => (
+                  <label
+                    key={permission.id}
+                    className="flex min-w-0 items-start gap-2 rounded-lg border border-border bg-muted/20 px-2.5 py-2 text-sm"
+                  >
+                    <input
+                      type="checkbox"
+                      className="mt-0.5 size-4 shrink-0 accent-primary"
+                      checked={ids.includes(permission.id)}
+                      disabled={!granted.has(permission.key)}
+                      onChange={(event) => {
+                        setBaseline(previous => previous ?? query.data?.rolePermissions.map((entry) => entry.permission.id) ?? [])
+                        setSelected(
+                          event.target.checked
+                            ? [...ids, permission.id]
+                            : ids.filter((id) => id !== permission.id),
+                        )
+                      }}
+                    />
+                    <span className="min-w-0 break-words">
+                      {permissionLabel(permission)}
+                      {isSensitivePermission(permission.key) && (
+                        <Badge variant="warning" className="ml-2">
+                          {t("roles.sensitive")}
+                        </Badge>
+                      )}
+                      {showKeys && <span className="block break-all text-xs text-muted-foreground">
+                        {permission.key}
+                      </span>}
+                      {!granted.has(permission.key) && (
+                        <span className="block text-xs text-muted-foreground">
+                          {t("roles.outsideGrant")}
+                        </span>
+                      )}
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          ))}
+          {(canReadCatalog ? catalog.isSuccess : query.isSuccess) &&
+            grouped.length === 0 && (
+              <p className="text-sm">{t("roles.noMatch")}</p>
+            )}
+        </div>
+        {reviewRequired && (
           <Button
             variant="outline"
-            onClick={() => {
-              void query.refetch()
-              if (canReadCatalog) void catalog.refetch()
+            disabled={query.isFetching || catalog.isFetching}
+            onClick={async () => {
+              const [current, permissions] = await Promise.all([
+                query.refetch(),
+                catalog.refetch(),
+              ])
+              if (current.isSuccess && permissions.isSuccess) {
+                setBaseline(null)
+                setSelected(null)
+                setReviewRequired(false)
+                mutation.reset()
+              }
             }}
           >
-            <RefreshCw size={16} />
-            {t("roles.retry")}
+            <RefreshCw size={16} /> {t("roles.reconcile")}
           </Button>
-        </div>
-      )}
-      {query.isSuccess && !query.data.canManagePermissions && (
-        <p role="status" className="my-3 text-sm text-muted-foreground">
-          {t("roles.protected")}
-        </p>
-      )}
-      <label className="my-3 block text-sm">
-        {t("roles.search")}
-        <Input
-          type="search"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-        />
-      </label>
-      <p className="text-sm text-muted-foreground">
-        {ids.length} {t("roles.selectedCount")}
-      </p>
-      <label className="mt-3 flex items-center gap-2 text-sm text-muted-foreground">
-        <input type="checkbox" checked={showKeys} onChange={(event) => setShowKeys(event.target.checked)} />
-        {t('permissions.showKeys')}
-      </label>
-      <div className="my-4 max-h-80 space-y-4 overflow-auto">
-        {grouped.map(([label, permissions]) => (
-          <fieldset
-            key={label}
-            disabled={!ready || mutation.isPending}
-            className="min-w-0 border-0 p-0"
-          >
-            <legend className="mb-2 text-sm font-semibold">{label}</legend>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {permissions.map((permission) => (
-                <label
-                  key={permission.id}
-                  className="flex min-w-0 items-start gap-2 border-b py-2 text-sm"
-                >
-                  <input
-                    type="checkbox"
-                    checked={ids.includes(permission.id)}
-                    disabled={!granted.has(permission.key)}
-                    onChange={(event) => {
-                      setBaseline(previous => previous ?? query.data?.rolePermissions.map((entry) => entry.permission.id) ?? [])
-                      setSelected(
-                        event.target.checked
-                          ? [...ids, permission.id]
-                          : ids.filter((id) => id !== permission.id),
-                      )
-                    }}
-                  />
-                  <span className="min-w-0 break-words">
-                    {permissionLabel(permission)}
-                    {isSensitivePermission(permission.key) && (
-                      <Badge variant="warning" className="ml-2">
-                        {t("roles.sensitive")}
-                      </Badge>
-                    )}
-                    {showKeys && <span className="block break-all text-xs text-muted-foreground">
-                      {permission.key}
-                    </span>}
-                    {!granted.has(permission.key) && (
-                      <span className="block text-xs text-muted-foreground">
-                        {t("roles.outsideGrant")}
-                      </span>
-                    )}
-                  </span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
-        ))}
-        {(canReadCatalog ? catalog.isSuccess : query.isSuccess) &&
-          grouped.length === 0 && (
-            <p className="text-sm">{t("roles.noMatch")}</p>
-          )}
+        )}
+        {mutation.isError && <p role="alert" className="break-words text-sm text-destructive">{errorMessage(mutation.error)}</p>}
       </div>
-      {reviewRequired && (
+      <DialogFooter className="mt-0 shrink-0 bg-card px-4 py-3 sm:px-6">
         <Button
-          variant="outline"
-          disabled={query.isFetching || catalog.isFetching}
-          onClick={async () => {
-            const [current, permissions] = await Promise.all([
-              query.refetch(),
-              catalog.refetch(),
-            ])
-            if (current.isSuccess && permissions.isSuccess) {
-              setBaseline(null)
-              setSelected(null)
-              setReviewRequired(false)
-              mutation.reset()
-            }
+          type="button"
+          className="min-h-11"
+          isLoading={mutation.isPending}
+          disabled={!ready || mutation.isPending}
+          onClick={() => {
+            if (!ready || flight.current) return
+            const previousIds = new Set(
+              query.data?.rolePermissions.map((entry) => entry.permission.id),
+            )
+            const changedSensitive = catalog.data?.some(
+              (permission) =>
+                isSensitivePermission(permission.key) &&
+                previousIds.has(permission.id) !== ids.includes(permission.id),
+            )
+            if (
+              changedSensitive &&
+              !window.confirm(
+                t('roles.confirmSensitive') + ' ' + role.name + '?',
+              )
+            )
+              return
+            if (
+              !ids.length &&
+              !window.confirm(t("roles.confirmRevoke"))
+            )
+              return
+            flight.current = true
+            mutation.mutate({
+              permissionIds: ids,
+              expectedPermissionIds: baseline ?? query.data?.rolePermissions.map((entry) => entry.permission.id) ?? [],
+            })
           }}
         >
-          <RefreshCw size={16} /> {t("roles.reconcile")}
+          {t("roles.savePermissions")}
         </Button>
-      )}
-      {mutation.isError && <p role="alert">{errorMessage(mutation.error)}</p>}
-      <Button
-        disabled={!ready || mutation.isPending}
-        onClick={() => {
-          if (!ready || flight.current) return
-          const previousIds = new Set(
-            query.data?.rolePermissions.map((entry) => entry.permission.id),
-          )
-          const changedSensitive = catalog.data?.some(
-            (permission) =>
-              isSensitivePermission(permission.key) &&
-              previousIds.has(permission.id) !== ids.includes(permission.id),
-          )
-          if (
-            changedSensitive &&
-            !window.confirm(
-              t('roles.confirmSensitive') + ' ' + role.name + '?',
-            )
-          )
-            return
-          if (
-            !ids.length &&
-            !window.confirm(t("roles.confirmRevoke"))
-          )
-            return
-          flight.current = true
-          mutation.mutate({
-            permissionIds: ids,
-            expectedPermissionIds: baseline ?? query.data?.rolePermissions.map((entry) => entry.permission.id) ?? [],
-          })
-        }}
-      >
-        {t("roles.savePermissions")}
-      </Button>
+      </DialogFooter>
     </UnsavedChangesDialog>
   )
 }

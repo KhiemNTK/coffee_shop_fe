@@ -91,14 +91,14 @@ test('role reconciliation keeps the server assignments instead of clearing every
   await page.goto('/staff/employees')
   await page.getByTitle('Phân quyền vai trò').click()
   const dialog = page.getByRole('dialog')
-  await dialog.getByRole('checkbox', { name: /OWNER/ }).check()
+  await dialog.getByRole('checkbox', { name: /Chủ sở hữu/ }).check()
   page.once('dialog', (confirmation) => confirmation.accept())
   await dialog.getByRole('button', { name: 'Lưu vai trò', exact: true }).click()
   await expect(dialog.getByRole('alert')).toContainText('Phân quyền đã thay đổi')
   await expect(dialog.getByRole('button', { name: 'Lưu vai trò', exact: true })).toBeDisabled()
   expect(writes).toEqual([{ roleIds: [roleId, 'owner-role'], expectedRoleIds: [roleId] }])
   await dialog.getByRole('button', { name: 'Đối chiếu vai trò' }).click()
-  await expect(dialog.getByRole('checkbox', { name: /OWNER/ })).toBeChecked()
+  await expect(dialog.getByRole('checkbox', { name: /Chủ sở hữu/ })).toBeChecked()
   await expect(dialog.getByRole('checkbox', { name: /Trưởng ca/ })).toBeChecked()
   await dialog.getByRole('button', { name: 'Lưu vai trò', exact: true }).click()
   await expect(page.getByText('Đã cập nhật phân quyền vai trò cho nhân viên')).toBeVisible()
@@ -233,7 +233,7 @@ test('role assignment respects server-grantable IDs, not the actor role name', a
   })
   await page.goto('/staff/employees')
   await page.getByTitle('Phân quyền vai trò').click()
-  await expect(page.getByRole('checkbox', { name: /OWNER/ })).toBeDisabled()
+  await expect(page.getByRole('checkbox', { name: /Chủ sở hữu/ })).toBeDisabled()
   await expect(page.getByRole('checkbox', { name: /Trưởng ca/ })).toBeEnabled()
   expect(writes).toBe(0)
 })
@@ -397,7 +397,7 @@ test('read-only staff can inspect system role templates without permission-catal
     .first()
     .click()
   await expect(
-    page.getByRole('heading', { name: 'Quyền của vai trò: OWNER' }),
+    page.getByRole('heading', { name: 'Quyền của vai trò: Chủ sở hữu' }),
   ).toBeVisible()
   await expect(
     page.getByRole('checkbox', { name: /Xem thực đơn/ }),
@@ -434,7 +434,7 @@ test('OWNER assignment requires confirmation and a failed write requires role re
   })
   await page.goto('/staff/employees')
   await page.getByTitle('Phân quyền vai trò').click()
-  await page.getByRole('checkbox', { name: /OWNER/ }).check()
+  await page.getByRole('checkbox', { name: /Chủ sở hữu/ }).check()
   page.once('dialog', (dialog) => dialog.dismiss())
   await page.getByRole('button', { name: 'Lưu vai trò', exact: true }).click()
   expect(writes).toBe(0)

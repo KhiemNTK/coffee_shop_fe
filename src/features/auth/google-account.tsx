@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router-dom'
 import { z } from 'zod'
 import { ApiError, authCommand, errorMessage } from '../../shared/api/client'
 import { clearIdentity, announceSessionChange } from '@/shared/api/query-client'
-import { Button, Input } from '../../shared/ui'
+import { Badge, Button, Input } from '../../shared/ui'
 import { sessionKey } from './session'
 import { authConfig } from './auth.config'
 import { GoogleButton } from './google-button'
@@ -50,21 +50,25 @@ export function GoogleAccount({ linked }: { linked: boolean }) {
       submitting.current = false
     },
   })
-  if (!authConfig.googleClientId && !linked) return null
+  if (!authConfig.googleClientId && !linked) {
+    return <p className="text-sm text-muted-foreground">{translate('auth.googleStaffDisabled')}</p>
+  }
   return (
-    <section className="space-y-3 border-t border-border pt-4">
-      <h2 className="text-lg font-semibold">{translate('auth.googleSignIn')}</h2>
-      <p className="text-sm">
-        {linked ? translate('auth.googleLinked') : translate('auth.googleUnlinked')}
-      </p>
+    <section className="space-y-4">
+      <div className="space-y-2">
+        <h3 className="text-sm font-semibold">{translate('auth.googleSignIn')}</h3>
+        <Badge variant={linked ? 'success' : 'outline'}>
+          {linked ? translate('auth.googleLinked') : translate('auth.googleUnlinked')}
+        </Badge>
+      </div>
       {!linked && (
         <>
-          <p className="text-sm text-muted-foreground">{translate('auth.googleLinkHint')}</p>
+          <p className="text-sm leading-relaxed text-muted-foreground">{translate('auth.googleLinkHint')}</p>
           <GoogleButton clientId={authConfig.googleClientId} onCredential={setCredential} />
         </>
       )}
       <form
-        className="max-w-md space-y-3"
+        className="space-y-3 border-t border-border pt-4"
         onSubmit={(event) => {
           event.preventDefault()
           if (submitting.current || (!linked && !credential)) return
@@ -77,7 +81,7 @@ export function GoogleAccount({ linked }: { linked: boolean }) {
           })
         }}
       >
-        <label className="block text-sm">
+        <label className="block space-y-1.5 text-sm font-medium">
           {translate('auth.currentPassword')}
           <Input
             name="password"
@@ -88,13 +92,14 @@ export function GoogleAccount({ linked }: { linked: boolean }) {
           />
         </label>
         {mutation.error && (
-          <p role="alert" className="text-sm text-destructive">
+          <p role="alert" className="break-words rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive">
             {errorMessage(mutation.error)}
           </p>
         )}
         <Button
           type="submit"
-          variant="outline"
+          variant={linked ? 'outline' : 'default'}
+          className={linked ? 'min-h-11 max-w-full whitespace-normal text-destructive hover:text-destructive' : 'min-h-11'}
           isLoading={mutation.isPending}
           disabled={!linked && !credential}
         >
