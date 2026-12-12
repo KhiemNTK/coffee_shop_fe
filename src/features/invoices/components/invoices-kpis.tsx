@@ -10,10 +10,15 @@ export function InvoicesKpis({ totalPaidAmount, totalItems, unpaidCount, voidedC
     { label: 'Chờ thanh toán · trang này', value: String(unpaidCount), icon: Clock, color: 'text-amber-800 dark:text-amber-300' },
     { label: 'Hủy / hoàn tiền · trang này', value: String(voidedCount), icon: Ban, color: 'text-rose-800 dark:text-rose-300' },
   ]
-  return <dl className="grid grid-cols-2 gap-x-6 gap-y-4 border-y border-border py-5 lg:grid-cols-4">
-    {stats.map(({ label, value, icon: Icon, color }) => <div key={label} className="min-w-0">
-      <dt className="flex items-center gap-2 text-xs text-muted-foreground"><Icon size={15} aria-hidden="true" />{label}</dt>
-      <dd className={`mt-2 break-words text-xl font-semibold tabular-nums ${color}`}>{value}</dd>
+  return <dl aria-label="Tổng quan hóa đơn" className="grid grid-cols-2 gap-2.5 @min-[48rem]:grid-cols-4 sm:gap-3">
+    {stats.map(({ label, value, icon: Icon, color }) => <div key={label} className="flex min-w-0 flex-col gap-2.5 rounded-xl border border-border bg-card p-3 shadow-xs sm:p-4">
+      <dt className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium leading-snug text-muted-foreground">
+        <span className={`flex size-7 shrink-0 items-center justify-center rounded-lg bg-muted ${color}`}>
+          <Icon size={15} aria-hidden="true" />
+        </span>
+        <span className="min-w-0 flex-1 basis-24">{label}</span>
+      </dt>
+      <dd className={`mt-auto text-lg font-bold tabular-nums [overflow-wrap:anywhere] sm:text-2xl ${color}`}>{value}</dd>
     </div>)}
   </dl>
 }

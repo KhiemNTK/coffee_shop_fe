@@ -32,6 +32,7 @@ export default function InvoicesPage() {
   })
   const [searchKeyword, setSearchKeyword] = useState('')
   const keyword = useDebouncedSearch(searchKeyword)
+  const isSearchPending = keyword !== searchKeyword.trim()
   const dateRangeInvalid = !!filters.createdFrom && !!filters.createdTo && filters.createdFrom > filters.createdTo
   const currentShift = useQuery({
     queryKey: ['private', employee.id, 'cashier-shift', 'current'],
@@ -56,11 +57,12 @@ export default function InvoicesPage() {
   const invoicesQuery = useQuery({
     queryKey: ['private', employee.id, 'invoices', { ...filters, keyword }],
     queryFn: ({ signal }) => getInvoices({ ...filters, keyword: keyword || undefined }, signal),
-    enabled: !dateRangeInvalid && keyword === searchKeyword.trim(),
+    enabled: !dateRangeInvalid && !isSearchPending,
   })
 
   // Quick statistics calculation from current page/data
-  const invoices = invoicesQuery.data?.list ?? EMPTY_INVOICES
+  const data = !dateRangeInvalid && !isSearchPending ? invoicesQuery.data : undefined
+  const invoices = data?.list ?? EMPTY_INVOICES
   const totalPaidAmount = invoices
     .filter((inv) => ['PAID', 'PARTIALLY_REFUNDED', 'REFUNDED'].includes(inv.paymentStatus))
     .reduce((sum, inv) => sum + minorAmount(inv.totalAmount), 0n)
@@ -68,20 +70,20 @@ export default function InvoicesPage() {
   const voidedCount = invoices.filter((inv) => ['VOIDED', 'PARTIALLY_REFUNDED', 'REFUNDED'].includes(inv.paymentStatus)).length
 
   return (
-    <div className="space-y-6">
+    <div className="@container mx-auto min-w-0 max-w-[100rem] space-y-5 pb-8">
       {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-card p-4 shadow-xs sm:p-5">
         <div>
           <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-primary">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
               <Receipt className="h-5 w-5" aria-hidden="true" />
             </div>
             <div>
-              <h1 className="text-xl font-semibold text-foreground sm:text-2xl">
+              <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
                 Hóa đơn & thanh toán
               </h1>
               <p className="text-xs sm:text-sm text-muted-foreground">
-                {invoicesQuery.data?.totalItems ?? '—'} hóa đơn theo bộ lọc
+                Tra cứu hóa đơn và theo dõi thanh toán
               </p>
             </div>
           </div>
@@ -93,19 +95,19 @@ export default function InvoicesPage() {
             variant="outline"
             size="sm"
             onClick={() => void invoicesQuery.refetch()}
-            disabled={invoicesQuery.isFetching}
-            className="gap-1.5 text-xs font-semibold"
+            disabled={invoicesQuery.isFetching || dateRangeInvalid || isSearchPending}
+            className="min-h-10 gap-2 text-sm font-medium"
           >
             <RefreshCw className={cn('h-3.5 w-3.5', invoicesQuery.isFetching && 'animate-spin')} />
             Làm mới
           </Button>
         </div>
-      </div>
+      </header>
 
       {/* Overview Stats Cards */}
-      {invoicesQuery.data && !invoicesQuery.isError && <InvoicesKpis
+      {data && !invoicesQuery.isError && <InvoicesKpis
         totalPaidAmount={decimalAmount(totalPaidAmount)}
-        totalItems={invoicesQuery.data?.totalItems ?? 0}
+        totalItems={data.totalItems}
         unpaidCount={unpaidCount}
         voidedCount={voidedCount}
       />}
@@ -127,9 +129,9 @@ export default function InvoicesPage() {
           </label>
           {currentShift.isError && <Button type="button" variant="outline" size="sm" onClick={() => void currentShift.refetch()}>Tải lại ca đang mở</Button>}
         </div>}
-        data={invoicesQuery.data}
-        isLoading={invoicesQuery.isLoading}
-        isError={invoicesQuery.isError}
+        data={data}
+        isLoading={!dateRangeInvalid && (isSearchPending || invoicesQuery.isLoading)}
+        isError={!dateRangeInvalid && !isSearchPending && invoicesQuery.isError}
         error={invoicesQuery.error}
         isFetching={invoicesQuery.isFetching}
         onRefetch={() => void invoicesQuery.refetch()}
