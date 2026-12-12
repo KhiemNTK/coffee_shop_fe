@@ -16,6 +16,7 @@ export const fundSchema = z.object({
   createdAt: z.string().optional(),
   updatedAt: z.string().optional(),
   deletedAt: z.string().nullable().optional(),
+  shiftBlocker: z.enum(['OPEN_SHIFT', 'PENDING_HANDOVER']).nullish(),
   _count: z
     .object({
       shifts: z.number().int().optional(),
@@ -252,7 +253,7 @@ export async function getCurrentShift(
   try {
     return await apiGet(
       '/cashier-shifts/current',
-      cashierShiftSchema,
+      cashierShiftSchema.nullable(),
       signal ?? new AbortController().signal,
       true,
     )

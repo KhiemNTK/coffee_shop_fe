@@ -8,6 +8,11 @@ import {
   Ban,
   Check,
   CreditCard,
+  ClipboardCheck,
+  Clock3,
+  FileText,
+  ListFilter,
+  Plus,
   Eye,
   RefreshCw,
 } from 'lucide-react'
@@ -32,7 +37,6 @@ import {
   Badge,
   Button,
   Card,
-  CardContent,
   Dialog,
   DialogHeader,
   DialogTitle,
@@ -286,150 +290,160 @@ export function CashHandoversTab({
     },
   })
 
+  const metrics = [
+    { label: 'Biên bản chờ duyệt', value: handoverKpi.pendingCount, icon: Clock3, tone: 'bg-amber-500/10 text-amber-700 dark:text-amber-300' },
+    { label: 'Nộp ngân hàng quá hạn', value: handoverKpi.overdueCount, icon: AlertTriangle, tone: 'bg-destructive/10 text-destructive' },
+    { label: 'Chờ nộp / quyết toán', value: handoverKpi.needDepositCount, icon: CreditCard, tone: 'bg-sky-500/10 text-sky-700 dark:text-sky-300' },
+    { label: 'Đã hoàn tất quyết toán', value: handoverKpi.settledCount, icon: ClipboardCheck, tone: 'bg-primary/10 text-primary dark:text-emerald-300' },
+  ]
+  const filtered = handoverViewMode === 'OVERDUE' || handoverStatusFilter !== 'ALL'
+
   return (
-    <div className="flex flex-col gap-6">
-      {/* KPI CARDS */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card>
-          <CardContent className="p-4">
-            <span className="text-xs text-muted-foreground font-medium">Biên bản chờ duyệt</span>
-            <p className="text-2xl font-bold text-amber-600 dark:text-amber-400 mt-1">
-              {handoverKpi.pendingCount}
-            </p>
-            <span className="text-xs text-muted-foreground mt-1 block">Cần quản lý xác nhận</span>
-          </CardContent>
-        </Card>
+    <div className="min-w-0 space-y-5">
+      <section aria-labelledby="handover-overview" className="space-y-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h2 id="handover-overview" className="text-base font-semibold">Tổng quan bàn giao</h2>
+          <p className="text-xs text-muted-foreground">{t('cash.pageOnly')}</p>
+        </div>
+        <dl className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+          {metrics.map(({ label, value, icon: Icon, tone }) => (
+            <div key={label} className={cn(
+              'min-w-0 rounded-xl border border-border bg-card p-3 shadow-xs sm:p-4',
+              Icon === AlertTriangle && value > 0 && handoversQuery.isSuccess && 'border-destructive/30',
+            )}>
+              <dt className="flex min-h-9 items-center gap-2 text-xs font-medium leading-snug text-muted-foreground sm:text-sm">
+                <span className={cn('grid size-8 shrink-0 place-items-center rounded-lg', value > 0 && handoversQuery.isSuccess ? tone : 'bg-muted text-muted-foreground')}>
+                  <Icon size={17} aria-hidden="true" />
+                </span>
+                {label}
+              </dt>
+              <dd className="mt-2 text-2xl font-bold leading-none tabular-nums">
+                {handoversQuery.isSuccess ? value : '—'}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </section>
 
-        <Card className={handoverKpi.overdueCount > 0 ? 'border-rose-500/30 bg-rose-500/5' : ''}>
-          <CardContent className="p-4">
-            <span className="text-xs text-rose-600 dark:text-rose-400 font-medium flex items-center gap-1">
-              <AlertTriangle className="w-3.5 h-3.5" />
-              Nộp ngân hàng quá hạn
-            </span>
-            <p className="text-2xl font-bold text-rose-600 dark:text-rose-400 mt-1">
-              {handoverKpi.overdueCount}
-            </p>
-            <span className="text-xs text-muted-foreground mt-1 block">Vượt SLA quy định</span>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="p-4">
-            <span className="text-xs text-muted-foreground font-medium">Chờ nộp/quyết toán</span>
-            <p className="text-2xl font-bold text-blue-600 dark:text-blue-400 mt-1">
-              {handoverKpi.needDepositCount}
-            </p>
-            <span className="text-xs text-muted-foreground mt-1 block">Đang nộp vào tài khoản</span>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="p-4">
-            <span className="text-xs text-muted-foreground font-medium">Đã hoàn tất quyết toán</span>
-            <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">
-              {handoverKpi.settledCount}
-            </p>
-            <span className="text-xs text-muted-foreground mt-1 block">Đối soát thành công</span>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* CONTROLS & SUB-TABS */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-1.5 bg-muted/50 p-1 rounded-xl">
-          {canReadHandovers && <button
+      <Card className="min-w-0 overflow-hidden rounded-2xl">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-5">
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+            <h2 id="handover-list" className="text-lg font-semibold">Danh sách biên bản</h2>
+            {handoversQuery.isSuccess && (
+              <span className="text-sm tabular-nums text-muted-foreground">{handoversQuery.data.totalItems} biên bản</span>
+            )}
+          </div>
+          <Button variant="outline" size="sm" className="min-h-10" disabled={handoversQuery.isFetching} onClick={() => void handoversQuery.refetch()}>
+            <RefreshCw size={15} aria-hidden="true" className={cn(handoversQuery.isFetching && 'motion-safe:animate-spin')} />
+            {t('common.refresh')}
+          </Button>
+        </div>
+        <div className="flex flex-wrap items-end justify-between gap-3 border-y border-border bg-muted/25 px-4 py-3 sm:px-5">
+          <div role="group" aria-label="Phạm vi biên bản" className="flex min-w-0 flex-wrap items-center gap-1 rounded-lg bg-muted/60 p-1">
+            {canReadHandovers && <button
+              type="button"
             onClick={() => { setHandoverViewMode('ALL'); setPage(1) }}
-            aria-pressed={handoverViewMode === 'ALL'}
-            className={cn(
-              'px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors',
-              handoverViewMode === 'ALL'
-                ? 'bg-background text-foreground shadow-sm'
-                : 'text-muted-foreground hover:text-foreground',
-            )}
-          >
-            Tất cả biên bản
-          </button>}
-          {canCreateHandover && <button
+              aria-pressed={handoverViewMode === 'ALL'}
+              className={cn(
+                'min-h-10 rounded-md px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-primary',
+                handoverViewMode === 'ALL'
+                  ? 'bg-card text-primary shadow-xs dark:text-emerald-300'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              Tất cả biên bản
+            </button>}
+            {canCreateHandover && <button
+              type="button"
             onClick={() => { setHandoverViewMode('MINE'); setPage(1) }}
-            aria-pressed={handoverViewMode === 'MINE'}
-            className={cn(
-              'px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors',
-              handoverViewMode === 'MINE'
-                ? 'bg-background text-foreground shadow-sm'
-                : 'text-muted-foreground hover:text-foreground',
-            )}
-          >
-            Của tôi
-          </button>}
-          {canReadHandovers && <button
+              aria-pressed={handoverViewMode === 'MINE'}
+              className={cn(
+                'min-h-10 rounded-md px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-primary',
+                handoverViewMode === 'MINE'
+                  ? 'bg-card text-primary shadow-xs dark:text-emerald-300'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              Của tôi
+            </button>}
+            {canReadHandovers && <button
+              type="button"
             onClick={() => { setHandoverViewMode('OVERDUE'); setPage(1) }}
-            aria-pressed={handoverViewMode === 'OVERDUE'}
-            className={cn(
-              'px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors',
-              handoverViewMode === 'OVERDUE'
-                ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400 font-bold'
-                : 'text-muted-foreground hover:text-foreground',
-            )}
-          >
-            Quá hạn SLA
-          </button>}
+              aria-pressed={handoverViewMode === 'OVERDUE'}
+              className={cn(
+                'min-h-10 rounded-md px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-primary',
+                handoverViewMode === 'OVERDUE'
+                  ? 'bg-card font-semibold text-destructive shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              Quá hạn SLA
+            </button>}
+          </div>
+
+          {handoverViewMode !== 'OVERDUE' && (
+            <label className="flex w-full flex-col gap-1.5 text-sm font-medium sm:w-auto">
+              <span className="flex items-center gap-1.5"><ListFilter size={15} aria-hidden="true" />{t('cash.handoverStatus')}</span>
+              <select
+                value={handoverStatusFilter}
+                onChange={(e) => { setHandoverStatusFilter(e.target.value as CashHandoverStatus | 'ALL'); setPage(1) }}
+                className="min-h-10 min-w-0 rounded-lg border border-input bg-background px-3 text-sm sm:min-w-48"
+              >
+                <option value="ALL">Tất cả trạng thái</option>
+                <option value="PENDING">Chờ duyệt</option>
+                <option value="APPROVED">Đã duyệt</option>
+                <option value="REJECTED">Đã từ chối</option>
+                <option value="CANCELLED">Đã hủy</option>
+              </select>
+            </label>
+          )}
         </div>
 
-        {handoverViewMode !== 'OVERDUE' && (
-          <select
-            value={handoverStatusFilter}
-            aria-label={t('cash.handoverStatus')}
-            onChange={(e) => { setHandoverStatusFilter(e.target.value as CashHandoverStatus | 'ALL'); setPage(1) }}
-            className="px-3 py-1.5 text-xs rounded-lg border border-input bg-background"
-          >
-            <option value="ALL">Tất cả trạng thái</option>
-            <option value="PENDING">Chờ duyệt (PENDING)</option>
-            <option value="APPROVED">Đã duyệt (APPROVED)</option>
-            <option value="REJECTED">Đã từ chối (REJECTED)</option>
-            <option value="CANCELLED">Đã hủy (CANCELLED)</option>
-          </select>
-        )}
-      </div>
-
-      <p className="text-xs text-muted-foreground">{t('cash.pageOnly')}</p>
-      {handoversQuery.isError && <div role="alert" className="flex flex-wrap items-center gap-3 border-l-4 border-destructive p-3 text-sm">
-        <p>{errorMessage(handoversQuery.error)}</p>
-        <Button variant="outline" disabled={handoversQuery.isFetching} onClick={() => void handoversQuery.refetch()}>{t('common.retry')}</Button>
-      </div>}
-
-      {/* TABLE OF CASH HANDOVERS */}
-      <Card>
-        <CardContent className="p-0 overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-muted/50 text-muted-foreground border-b border-border">
-              <tr>
-                <th className="px-4 py-3 font-semibold">Mã biên bản</th>
-                <th className="px-4 py-3 font-semibold">Thu ngân</th>
-                <th className="px-4 py-3 font-semibold">Quỹ nguồn → Quỹ đích</th>
-                <th className="px-4 py-3 font-semibold text-right">Tiền nộp chuyển</th>
-                <th className="px-4 py-3 font-semibold text-right">Tiền giữ lại</th>
-                <th className="px-4 py-3 font-semibold text-right">Lệch két</th>
-                <th className="px-4 py-3 font-semibold text-center">Trạng thái</th>
-                <th className="px-4 py-3 font-semibold text-center">Quyết toán</th>
-                <th className="px-4 py-3 font-semibold text-right">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {handoversQuery.isLoading ? (
+        {handoversQuery.isError ? (
+          <div role="alert" className="flex flex-wrap items-center justify-between gap-3 p-5 text-sm text-destructive">
+            <p className="flex min-w-0 items-start gap-2"><AlertTriangle size={17} className="shrink-0" aria-hidden="true" />{errorMessage(handoversQuery.error)}</p>
+            <Button variant="outline" disabled={handoversQuery.isFetching} onClick={() => void handoversQuery.refetch()}>{t('common.retry')}</Button>
+          </div>
+        ) : handoversQuery.isLoading ? (
+          <p role="status" className="flex items-center justify-center gap-2 px-4 py-12 text-sm text-muted-foreground">
+            <RefreshCw size={17} className="motion-safe:animate-spin" aria-hidden="true" />
+            {t('common.loading')}
+          </p>
+        ) : handoversList.length === 0 ? (
+          <div className="flex flex-col items-center gap-3 px-4 py-10 text-center sm:py-14">
+            <span className="grid size-12 place-items-center rounded-xl bg-muted text-muted-foreground"><FileText size={23} aria-hidden="true" /></span>
+            <div className="space-y-1">
+              <p className="font-semibold">{filtered ? 'Không có biên bản phù hợp' : 'Chưa có biên bản bàn giao'}</p>
+              <p className="text-sm text-muted-foreground">{filtered ? 'Thay đổi bộ lọc để xem các biên bản khác.' : 'Biên bản được lập sau khi đóng ca thu ngân.'}</p>
+            </div>
+            {filtered ? (
+              <Button variant="outline" onClick={() => { setHandoverViewMode(canReadHandovers ? 'ALL' : 'MINE'); setHandoverStatusFilter('ALL'); setPage(1) }}>
+                Bỏ bộ lọc
+              </Button>
+            ) : canCreateHandover && canReadFunds && page === 1 ? (
+              <Button variant="outline" onClick={() => { setCreateHandoverShiftId(''); setIsCreateModalOpen(true) }}>
+                <Plus size={16} aria-hidden="true" />Tạo biên bản
+              </Button>
+            ) : null}
+          </div>
+        ) : (
+          <div role="region" aria-labelledby="handover-list" tabIndex={0} className="overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary">
+            <table className="w-full min-w-[60rem] text-left text-sm">
+              <thead className="border-b border-border bg-muted/45 text-xs text-muted-foreground">
                 <tr>
-                  <td colSpan={9} className="px-4 py-8 text-center text-muted-foreground">
-                    <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-primary" />
-                    Đang tải danh sách biên bản bàn giao...
-                  </td>
+                  <th scope="col" className="px-4 py-3 font-semibold">Mã biên bản</th>
+                  <th scope="col" className="px-4 py-3 font-semibold">Thu ngân</th>
+                  <th scope="col" className="px-4 py-3 font-semibold">Quỹ nguồn → Quỹ đích</th>
+                  <th scope="col" className="px-4 py-3 font-semibold text-right">Tiền nộp chuyển</th>
+                  <th scope="col" className="px-4 py-3 font-semibold text-right">Tiền giữ lại</th>
+                  <th scope="col" className="px-4 py-3 font-semibold text-right">Lệch két</th>
+                  <th scope="col" className="px-4 py-3 font-semibold text-center">Trạng thái</th>
+                  <th scope="col" className="px-4 py-3 font-semibold text-center">Quyết toán</th>
+                  <th scope="col" className="px-4 py-3 font-semibold text-right">Thao tác</th>
                 </tr>
-              ) : handoversList.length === 0 && !handoversQuery.isError ? (
-                <tr>
-                  <td colSpan={9} className="px-4 py-8 text-center text-muted-foreground">
-                    Không có biên bản bàn giao nào phù hợp với bộ lọc.
-                  </td>
-                </tr>
-              ) : (
-                handoversList.map((h) => {
+              </thead>
+              <tbody className="divide-y divide-border">
+                {handoversList.map((h) => {
                   const isPending = h.status === 'PENDING'
                   const isApproved = h.status === 'APPROVED'
                   const isRequester = h.requestedById === employeeId
@@ -455,13 +469,13 @@ export function CashHandoversTab({
                         <ArrowRight className="w-3 h-3 inline mx-1 text-muted-foreground" />
                         <span className="font-medium text-foreground">{h.destinationFund?.name}</span>
                       </td>
-                      <td className="px-4 py-3 text-right font-bold text-emerald-600 dark:text-emerald-400">
+                      <td className="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums">
                         {formatPrice(h.transferAmount)}
                       </td>
-                      <td className="px-4 py-3 text-right text-muted-foreground">
+                      <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums text-muted-foreground">
                         {formatPrice(h.retainedCash)}
                       </td>
-                      <td className="px-4 py-3 text-right">
+                      <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
                         {Number(h.varianceAmount) === 0 ? (
                           <span className="text-muted-foreground">0 đ</span>
                         ) : Number(h.varianceAmount) < 0 ? (
@@ -521,7 +535,7 @@ export function CashHandoversTab({
                               setSelectedHandover(h)
                               setIsDetailModalOpen(true)
                             }}
-                            className="h-7 px-2"
+                            className="min-h-9 px-2"
                             title="Xem chi tiết"
                           >
                             <Eye className="w-3.5 h-3.5" />
@@ -537,7 +551,7 @@ export function CashHandoversTab({
                                   setSelectedHandover(h)
                                   setIsApproveModalOpen(true)
                                 }}
-                                className="h-7 px-2 text-emerald-600 hover:text-emerald-700"
+                                className="min-h-9 px-2 text-emerald-600 hover:text-emerald-700"
                                 title="Duyệt bàn giao"
                               >
                                 <Check className="w-3.5 h-3.5" />
@@ -549,7 +563,7 @@ export function CashHandoversTab({
                                   setSelectedHandover(h)
                                   setIsRejectModalOpen(true)
                                 }}
-                                className="h-7 px-2 text-rose-600 hover:text-rose-700"
+                                className="min-h-9 px-2 text-rose-600 hover:text-rose-700"
                                 title="Từ chối"
                               >
                                 <Ban className="w-3.5 h-3.5" />
@@ -570,7 +584,7 @@ export function CashHandoversTab({
                                   setIsRegisterDeposit(canCreateHandover && !canSettleHandover)
                                   setIsSettleModalOpen(true)
                                 }}
-                                className="h-7 px-2 text-blue-600 dark:text-blue-400 gap-1 text-[11px]"
+                                className="min-h-9 px-2 text-blue-600 dark:text-blue-400 gap-1 text-[11px]"
                               >
                                 <CreditCard className="w-3 h-3" />
                                 Nộp tiền
@@ -583,7 +597,7 @@ export function CashHandoversTab({
                               variant="ghost"
                               size="sm"
                               onClick={() => cancelHandoverMutation.mutate(h.id)}
-                              className="h-7 px-2 text-rose-500 hover:text-rose-600 text-[11px]"
+                              className="min-h-9 px-2 text-rose-500 hover:text-rose-600 text-[11px]"
                             >
                               Hủy
                             </Button>
@@ -592,13 +606,17 @@ export function CashHandoversTab({
                       </td>
                     </tr>
                   )
-                })
-              )}
-            </tbody>
-          </table>
-        </CardContent>
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {handoversQuery.isSuccess && (page > 1 || handoversQuery.data.totalPages > 1) && (
+          <div className="border-t border-border px-4 py-3 sm:px-5">
+            <Pagination page={page} totalPages={Math.max(1, handoversQuery.data.totalPages)} onPage={setPage} disabled={handoversQuery.isFetching} />
+          </div>
+        )}
       </Card>
-      {handoversQuery.data && <Pagination page={page} totalPages={handoversQuery.data.totalPages} onPage={setPage} disabled={handoversQuery.isFetching} />}
 
       {/* ========================================================================= */}
       {/* HANDOVER MODALS */}

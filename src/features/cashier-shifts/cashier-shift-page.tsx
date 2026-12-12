@@ -105,19 +105,19 @@ export default function CashierShiftPage() {
   })
 
   return (
-    <Tabs value={activeTab ?? ''} onValueChange={value => setActiveTab(value as MainTab)} className="flex min-w-0 flex-col gap-6 p-4 md:p-8 max-w-7xl mx-auto w-full">
+    <Tabs value={activeTab ?? ''} onValueChange={value => setActiveTab(value as MainTab)} className="@container mx-auto flex w-full min-w-0 max-w-[100rem] flex-col gap-4 pb-8 sm:gap-5">
       {/* HEADER */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-border pb-6">
+      <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-card p-4 shadow-xs sm:p-5">
         <div>
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
-              <Coins className="w-6 h-6" />
+          <div className="flex min-w-0 items-start gap-3">
+            <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+              <Coins className="size-5" aria-hidden="true" />
             </div>
             <div>
-              <h1 className="text-2xl font-bold text-foreground">
+              <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
                 {t('cash.page.title')}
               </h1>
-              <p className="text-sm text-muted-foreground mt-0.5">
+              <p className="mt-1 max-w-[65ch] text-sm leading-relaxed text-muted-foreground">
                 {t('cash.page.description')}
               </p>
             </div>
@@ -125,38 +125,38 @@ export default function CashierShiftPage() {
         </div>
 
         {/* Global Action Quick Buttons */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full flex-wrap items-center gap-2 @min-[31rem]:w-auto">
           {canCreateHandover && (
             <Button
-              variant="outline"
+              variant="default"
               size="sm"
               onClick={() => {
                 setCreateHandoverShiftId('')
                 setIsCreateHandoverModalOpen(true)
                 setActiveTab('handovers')
               }}
-              className="gap-2"
+              className="min-h-10 gap-2"
             >
-              <Send className="w-4 h-4 text-emerald-500" />
+              <Send className="size-4" aria-hidden="true" />
               {t('cash.page.createHandover')}
             </Button>
           )}
           {canManageFunds && (
             <Button
-              variant="default"
+              variant="outline"
               size="sm"
               onClick={() => {
                 setIsCreateFundModalOpen(true)
                 setActiveTab('funds')
               }}
-              className="gap-2"
+              className="min-h-10 gap-2"
             >
-              <PlusCircle className="w-4 h-4" />
+              <PlusCircle className="size-4" aria-hidden="true" />
               {t('cash.page.createFund')}
             </Button>
           )}
         </div>
-      </div>
+      </header>
 
       {/* FEEDBACK BANNERS */}
       {actionError && (
@@ -180,7 +180,7 @@ export default function CashierShiftPage() {
       )}
 
       {/* TABS NAVIGATION */}
-      {availableTabs.length > 0 && <TabsList aria-label={t('cash.page.title')} className="flex w-full flex-nowrap justify-start gap-2 overflow-x-auto rounded-none border-b border-border bg-transparent p-1">
+      {availableTabs.length > 0 && <TabsList aria-label={t('cash.page.title')} className="grid w-full items-stretch gap-1.5 rounded-xl border border-border bg-muted/45 p-1.5 @min-[22rem]:grid-cols-2 @min-[45rem]:grid-cols-3 @min-[68rem]:grid-cols-5">
         {([
           { value: 'current', label: t('cash.page.current'), icon: Lock },
           { value: 'handovers', label: t('cash.page.handovers'), icon: Send },
@@ -188,10 +188,13 @@ export default function CashierShiftPage() {
           { value: 'funds', label: t('cash.page.funds'), icon: Building2 },
           { value: 'history', label: t('cash.page.history'), icon: History },
         ] as const).filter(tab => availableTabs.includes(tab.value)).map(({ value, label, icon: Icon }) => (
-          <TabsTrigger key={value} value={value} className={cn('shrink-0 gap-2 border-b-2 py-2.5 dark:hover:bg-muted', activeTab === value ? 'border-primary dark:bg-primary/15 dark:text-foreground' : 'border-transparent dark:text-muted-foreground')}>
-            <Icon className="w-4 h-4" aria-hidden="true" />
-            {label}
-            {value === 'current' && currentShiftQuery.data?.status === 'OPEN' && <><span aria-hidden="true" className="size-2 rounded-full bg-emerald-500" /><span className="sr-only">{t('cash.shiftOpen')}</span></>}
+          <TabsTrigger key={value} value={value} className={cn(
+            'min-h-11 min-w-0 justify-start gap-2 whitespace-normal rounded-lg border px-2.5 py-2 text-left leading-tight sm:px-3',
+            activeTab === value ? 'border-primary/25 bg-card text-primary shadow-xs dark:bg-primary/15 dark:text-foreground' : 'border-transparent text-muted-foreground hover:bg-card/70',
+          )}>
+            <Icon className="size-4 shrink-0" aria-hidden="true" />
+            <span className="min-w-0 [overflow-wrap:anywhere]">{label}</span>
+            {value === 'current' && currentShiftQuery.data?.status === 'OPEN' && <><span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-emerald-500" /><span className="sr-only">{t('cash.shiftOpen')}</span></>}
           </TabsTrigger>
         ))}
       </TabsList>}
