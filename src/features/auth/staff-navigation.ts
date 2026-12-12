@@ -154,7 +154,7 @@ export type StaffDestination = (typeof staffDestinations)[number]['path']
 export function visibleStaffDestinations(permissionKeys: readonly string[]) {
   const access = createPermissionAccess(permissionKeys)
   return staffDestinations.filter((destination) =>
-    access.hasAny(...destination.permissions),
+    destination.path !== 'reconciliation' && access.hasAny(...destination.permissions),
   )
 }
 
