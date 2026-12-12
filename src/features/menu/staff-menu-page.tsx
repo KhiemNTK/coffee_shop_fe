@@ -217,6 +217,7 @@ export default function StaffMenuPage() {
           <StockAlertTab
             stockStatusQuery={stockStatusQuery}
             keyword={stockKeyword}
+            isSearching={stockKeyword.trim() !== stockSearch}
             onKeywordChange={setStockKeyword}
             page={stockPage}
             onPageChange={setStockPage}

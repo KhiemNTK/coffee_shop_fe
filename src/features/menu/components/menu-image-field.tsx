@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Link2, RefreshCw, Trash2, Upload } from 'lucide-react'
+import { ImageIcon, Link2, RefreshCw, Trash2, Upload } from 'lucide-react'
 import { Button, Input } from '../../../shared/ui'
 import { errorMessage } from '../../../shared/api/client'
 import { getMenuImagePolicy, uploadMenuImage } from '../menu-images.api'
@@ -66,15 +66,16 @@ export function MenuImageField({
   return (
     <section
       aria-label={t('menu.image.section')}
-      className="min-w-0 space-y-3 border-y border-border py-4"
+      className="min-w-0 space-y-4 rounded-xl border border-border bg-card p-4"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-sm font-medium">{t('menu.image.section')}</span>
-        <div className="flex rounded-md border border-border p-0.5">
+      <div className="space-y-3">
+        <h3 className="font-semibold">{t('menu.image.section')}</h3>
+        <div className="grid grid-cols-2 gap-1 rounded-lg border border-border bg-muted/45 p-1" role="group" aria-label={t('menu.image.section')}>
           <Button
             type="button"
             variant={mode === 'url' ? 'secondary' : 'ghost'}
             size="sm"
+            className="h-auto min-h-10 min-w-0 whitespace-normal px-2 leading-tight"
             disabled={blocked}
             aria-pressed={mode === 'url'}
             onClick={() => {
@@ -92,6 +93,7 @@ export function MenuImageField({
             type="button"
             variant={mode === 'upload' ? 'secondary' : 'ghost'}
             size="sm"
+            className="h-auto min-h-10 min-w-0 whitespace-normal px-2 leading-tight"
             disabled={blocked}
             aria-pressed={mode === 'upload'}
             onClick={() => setMode('upload')}
@@ -101,37 +103,41 @@ export function MenuImageField({
           </Button>
         </div>
       </div>
-      {image && (
-        <div className="flex items-start gap-3">
-          <img
-            key={image}
-            src={image}
-            alt={t('menu.image.preview')}
-            referrerPolicy="no-referrer"
-            className="aspect-square w-32 max-w-full rounded-md border border-border object-contain"
-          />
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="h-10 w-10 shrink-0 text-destructive"
-            disabled={blocked}
-            aria-label={t('menu.image.remove')}
-            title={t('menu.image.remove')}
-            onClick={() => {
-              onChange('')
-              setFile(undefined)
-              onPendingChange(false)
-              setUploaded(false)
-              mutation.reset()
-              setValidation('')
-              if (fileRef.current) fileRef.current.value = ''
-            }}
-          >
-            <Trash2 size={16} aria-hidden="true" />
-          </Button>
-        </div>
-      )}
+      <div className="relative grid h-44 place-items-center overflow-hidden rounded-lg border border-border bg-muted/30 sm:h-48">
+        {image ? (
+          <>
+            <img
+              key={image}
+              src={image}
+              alt={t('menu.image.preview')}
+              referrerPolicy="no-referrer"
+              className="h-full min-h-0 w-full object-contain"
+            />
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              className="absolute right-2 top-2 size-10 bg-card text-destructive hover:text-destructive"
+              disabled={blocked}
+              aria-label={t('menu.image.remove')}
+              title={t('menu.image.remove')}
+              onClick={() => {
+                onChange('')
+                setFile(undefined)
+                onPendingChange(false)
+                setUploaded(false)
+                mutation.reset()
+                setValidation('')
+                if (fileRef.current) fileRef.current.value = ''
+              }}
+            >
+              <Trash2 size={16} aria-hidden="true" />
+            </Button>
+          </>
+        ) : (
+          <ImageIcon size={30} aria-hidden="true" className="text-muted-foreground" />
+        )}
+      </div>
       {mode === 'url' ? (
         <div className="space-y-1">
           <label htmlFor={id} className="text-sm font-medium">
@@ -144,6 +150,8 @@ export function MenuImageField({
             value={value}
             disabled={blocked}
             maxLength={2048}
+            placeholder="https://…"
+            className="min-w-0 text-sm"
             onChange={(event) => {
               onChange(event.target.value)
               setUploaded(false)
@@ -186,6 +194,7 @@ export function MenuImageField({
                 ref={fileRef}
                 id={`${id}-file`}
                 type="file"
+                className="h-auto min-h-11 min-w-0"
                 accept={policy.data.mimeTypes.join(',')}
                 disabled={blocked}
                 aria-describedby={issue ? `${id}-error` : undefined}

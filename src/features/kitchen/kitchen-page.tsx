@@ -179,7 +179,7 @@ export default function KitchenPage() {
       <OperationsHeader
         title={translate('ops.kitchen.title')}
         meta={
-          lastRefreshedAt ? translate('ops.kitchen.updated', { time: lastRefreshedAt }) : undefined
+          !management && lastRefreshedAt ? translate('ops.kitchen.updated', { time: lastRefreshedAt }) : undefined
         }
         actions={
           <>
@@ -202,7 +202,7 @@ export default function KitchenPage() {
                     )}
               </Badge>
             )}
-            <Button
+            {!management && <Button
               type="button"
               variant="outline"
               size="icon"
@@ -230,7 +230,7 @@ export default function KitchenPage() {
               ) : (
                 <VolumeX size={18} aria-hidden="true" />
               )}
-            </Button>
+            </Button>}
             <Button
               type="button"
               variant="outline"
