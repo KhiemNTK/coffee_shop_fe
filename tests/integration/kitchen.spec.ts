@@ -56,8 +56,8 @@ test('recipe and topping UI feed immutable cooking consumption and cancellation 
   await page.getByLabel('Mã món trong đơn').fill(order.itemId)
   await page.getByRole('button', { name: 'Lọc hao hụt', exact: true }).click()
   const waste = page.getByRole('region', { name: 'Hao hụt nguyên liệu' })
-  await expect(waste).toContainText('0.4692')
-  await expect(waste).toContainText('0.4002')
+  await expect(waste).toContainText(/0[,.]4692/)
+  await expect(waste).toContainText(/0[,.]4002/)
   await expect(waste).toContainText('Prepared order changed')
 })
 

@@ -1,5 +1,6 @@
 import { formatPrice, formatDateTime } from '@/shared/lib/format'
 import { ArrowDownToLine, ArrowUpFromLine, RefreshCw } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { type InventoryTransactionsResponse } from '../inventory.api'
 import { formatQuantity } from '../quantity'
 import { Badge, Button, Card, CardContent, cn } from '../../../shared/ui'
@@ -18,6 +19,7 @@ export function InventoryTransactionsTab({
   isLoading,
   error, onRetry, isFetching,
 }: InventoryTransactionsTabProps) {
+  const { t } = useTranslation()
   if (error) return <div role="alert" className="space-y-3 border-l-4 border-destructive p-4">
     <p>{errorMessage(error)}</p><Button variant="outline" disabled={isFetching} onClick={onRetry}><RefreshCw size={16} aria-hidden="true" />Tải lại lịch sử kho</Button>
   </div>
@@ -88,7 +90,9 @@ export function InventoryTransactionsTab({
                         {tx.unitPrice ? formatPrice(String(tx.unitPrice)) : '—'}
                       </td>
                       <td className="py-3.5 px-4 sm:px-6 text-xs text-muted-foreground">
-                        {tx.note}
+                        {tx.note === 'Order recipe consumption'
+                          ? t('inventory.transactionNote.recipeConsumption')
+                          : tx.note}
                       </td>
                     </tr>
                   ))

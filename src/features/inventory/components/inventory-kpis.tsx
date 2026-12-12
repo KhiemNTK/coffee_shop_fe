@@ -17,14 +17,14 @@ export function InventoryKpis({
       metrics={[
         { label: 'Nguyên liệu khớp bộ lọc', value: totalItems ?? '—', icon: PackageCheck },
         {
-          label: 'Cần nhập hàng (Sắp hết)',
-          value: alertCount == null ? '—' : alertCount + ' mặt hàng',
+          label: 'Nguyên liệu cần nhập',
+          value: alertCount ?? '—',
           icon: AlertTriangle,
           tone: alertCount ? 'warning' : undefined,
         },
         {
-          label: 'Danh mục kho',
-          value: categoriesCount == null ? '—' : categoriesCount + ' nhóm',
+          label: 'Nhóm nguyên liệu',
+          value: categoriesCount ?? '—',
           icon: FileText,
         },
       ]}

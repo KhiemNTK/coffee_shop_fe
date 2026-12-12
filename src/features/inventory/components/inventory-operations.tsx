@@ -1,46 +1,168 @@
-import { useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { formatDateTime } from '@/shared/lib/format'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useOutletContext } from 'react-router-dom'
 import { z } from 'zod'
-import { Check, Plus, Search, Trash2 } from 'lucide-react'
+import { ArrowUpRight, Check, ClipboardList, Plus, RefreshCw, Search, Trash2 } from 'lucide-react'
 import type { Session } from '../../auth/session'
-import { Button, Input } from '../../../shared/ui'
+import { AdminTable, Button, Input, cn } from '../../../shared/ui'
 import { Pagination } from '../../../shared/ui/pagination'
 import { ApiError, errorMessage } from '../../../shared/api/client'
 import { pendingOperationPrefix } from '../../../shared/api/idempotency'
 import { pendingIntentKey, readPendingIntent, writePendingIntent, isPendingIntentExpired, type PendingIntent } from '../../../shared/api/pending-intent'
 import { getInventoryItems } from '../inventory.api'
+import { formatQuantity } from '../quantity'
 import { bulkMoveStock, bulkMovementSchema, getInventoryWaste, type BulkMovement } from '../operations.api'
 
 export function InventoryWasteTab() {
-  useTranslation()
+  const { t } = useTranslation()
   const { employee, access } = useOutletContext<Session>()
+  const filterId = useId()
   const [page, setPage] = useState(1)
   const [input, setInput] = useState('')
   const [filter, setFilter] = useState('')
   const [invalid, setInvalid] = useState(false)
-  const waste = useQuery({ queryKey: ['private', employee.id, 'inventory-waste', page, filter], queryFn: ({ signal }) => getInventoryWaste(page, filter || undefined, signal) })
-  return <section aria-label="Hao hụt nguyên liệu" className="space-y-4">
-    <form className="flex flex-wrap gap-2" onSubmit={event => {
-      event.preventDefault(); const valid = !input.trim() || z.uuid().safeParse(input.trim()).success
-      setInvalid(!valid); if (valid) { setFilter(input.trim()); setPage(1) }
-    }}><Input className="min-w-0 flex-1" aria-label="Mã món trong đơn" value={input} onChange={e => setInput(e.target.value)} placeholder="Mã món trong đơn (UUID)" />
-      <Button type="submit"><Search size={16} />Lọc hao hụt</Button></form>
-    {invalid && <p role="alert">Mã món phải là UUID hợp lệ.</p>}
-    {waste.isPending && <p role="status">Đang tải hao hụt…</p>}
-    {waste.isError && <p role="alert">{errorMessage(waste.error)} <Button variant="outline" onClick={() => void waste.refetch()}>Thử lại</Button></p>}
-    {!waste.isError && waste.data && <>
-      {!waste.data.list.length && <p>Chưa có hao hụt trong bộ lọc này.</p>}
-      <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr className="border-b"><th className="p-2">Nguyên liệu</th><th className="p-2">Số lượng</th><th className="p-2">Món / Phiên</th><th className="p-2">Lý do</th><th className="p-2">Người ghi nhận / Thời gian</th></tr></thead>
-        <tbody>{waste.data.list.map(row => <tr key={row.id} className="border-b"><td className="p-2">{row.snapshot.inventoryItemName}</td><td className="p-2 tabular-nums">{row.quantity} {row.snapshot.unitName}</td>
-          <td className="p-2">{access.has('/orders_sessions_read') ? <Link className="underline" to={'/staff/pos/sessions/' + row.snapshot.orderItem.orderSessionId}>{row.snapshot.orderItem.menuItem.name}</Link> : row.snapshot.orderItem.menuItem.name}<p className="text-xs text-muted-foreground break-all">{row.orderItemId}</p></td>
-          <td className="p-2 min-w-40 break-words">{row.reason}</td><td className="p-2">{row.employee.fullName}<p className="whitespace-nowrap text-xs">{formatDateTime(row.createdAt, { seconds: true })}</p></td></tr>)}</tbody>
-      </table></div>
-      <Pagination page={page} totalPages={waste.data.totalPages} onPage={setPage} disabled={waste.isFetching} />
-    </>}
-  </section>
+  const canReadSessions = access.has('/orders_sessions_read')
+  const waste = useQuery({
+    queryKey: ['private', employee.id, 'inventory-waste', page, filter],
+    queryFn: ({ signal }) => getInventoryWaste(page, filter || undefined, signal),
+  })
+
+  return (
+    <section aria-label="Hao hụt nguyên liệu" className="min-w-0 overflow-hidden rounded-2xl border border-border bg-card shadow-xs">
+      <header className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-5">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary dark:text-emerald-300">
+            <ClipboardList size={20} aria-hidden="true" />
+          </span>
+          <div className="min-w-0">
+            <h2 className="text-lg font-semibold">Nhật ký hao hụt</h2>
+            {waste.isSuccess && (
+              <p className="mt-0.5 text-sm text-muted-foreground">{waste.data.totalItems} bản ghi</p>
+            )}
+          </div>
+        </div>
+        <Button variant="outline" size="sm" className="min-h-10" disabled={waste.isFetching} onClick={() => void waste.refetch()}>
+          <RefreshCw size={16} aria-hidden="true" className={cn(waste.isFetching && 'motion-safe:animate-spin')} />
+          {t('common.refresh')}
+        </Button>
+      </header>
+
+      <form
+        className="space-y-2 border-y border-border bg-muted/25 px-4 py-4 sm:px-5"
+        onSubmit={event => {
+          event.preventDefault()
+          const value = input.trim()
+          const valid = !value || z.uuid().safeParse(value).success
+          setInvalid(!valid)
+          if (!valid) return
+          setFilter(value)
+          setPage(1)
+        }}
+      >
+        <div className="flex flex-wrap items-end gap-2">
+          <div className="min-w-0 basis-full space-y-1.5 sm:max-w-xl sm:flex-1 sm:basis-60">
+            <label htmlFor={filterId} className="block text-sm font-medium">Mã món trong đơn</label>
+            <Input
+              id={filterId}
+              className="h-11 min-w-0"
+              value={input}
+              onChange={event => { setInput(event.target.value); setInvalid(false) }}
+              placeholder="Nhập mã món trong đơn"
+              aria-invalid={invalid}
+              aria-describedby={invalid ? filterId + '-error' : undefined}
+            />
+          </div>
+          <Button type="submit" className="min-h-11">
+            <Search size={16} aria-hidden="true" />Lọc hao hụt
+          </Button>
+          {(input || filter) && (
+            <Button type="button" variant="ghost" className="min-h-11" onClick={() => {
+              setInput('')
+              setFilter('')
+              setInvalid(false)
+              setPage(1)
+            }}>
+              Bỏ bộ lọc
+            </Button>
+          )}
+        </div>
+        {invalid && <p id={filterId + '-error'} role="alert" className="text-sm text-destructive">Mã món phải là UUID hợp lệ.</p>}
+        {filter && filter !== input.trim() && <p className="break-all text-xs text-muted-foreground">Đang lọc theo mã {filter}</p>}
+      </form>
+
+      {waste.isError ? (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 p-5 text-sm text-destructive">
+          <p className="min-w-0 break-words">{errorMessage(waste.error)}</p>
+          <Button variant="outline" disabled={waste.isFetching} onClick={() => void waste.refetch()}>Thử lại</Button>
+        </div>
+      ) : waste.isPending ? (
+        <p role="status" className="flex items-center justify-center gap-2 px-4 py-10 text-sm text-muted-foreground">
+          <RefreshCw size={17} className="motion-safe:animate-spin" aria-hidden="true" />Đang tải hao hụt…
+        </p>
+      ) : waste.data.list.length ? (
+        <div className="[&_.admin-table-scroll]:border-0 [&_.admin-table]:min-w-[46rem]">
+          <AdminTable label="Danh sách hao hụt nguyên liệu">
+            <thead>
+              <tr>
+                <th scope="col">Nguyên liệu</th>
+                <th scope="col" className="text-right">Số lượng hao hụt</th>
+                <th scope="col">Món trong đơn</th>
+                <th scope="col">Lý do</th>
+                <th scope="col">Người ghi nhận</th>
+              </tr>
+            </thead>
+            <tbody>
+              {waste.data.list.map(row => (
+                <tr key={row.id}>
+                  <td className="max-w-52 font-semibold">{row.snapshot.inventoryItemName}</td>
+                  <td className="max-w-36 text-right tabular-nums">
+                    <span className="font-semibold">{formatQuantity(row.quantity)}</span>{' '}
+                    <span className="whitespace-normal text-xs text-muted-foreground">{row.snapshot.unitName}</span>
+                  </td>
+                  <td className="max-w-64">
+                    {canReadSessions ? (
+                      <Link className="inline-flex items-baseline gap-1.5 font-medium text-primary underline-offset-4 hover:underline dark:text-emerald-300"
+                        to={'/staff/pos/sessions/' + row.snapshot.orderItem.orderSessionId}>
+                        <span>{row.snapshot.orderItem.menuItem.name}</span>
+                        <ArrowUpRight size={13} className="shrink-0" aria-hidden="true" />
+                      </Link>
+                    ) : (
+                      <span className="font-medium">{row.snapshot.orderItem.menuItem.name}</span>
+                    )}
+                    <code className="mt-1 block break-all text-xs text-muted-foreground">{row.orderItemId}</code>
+                  </td>
+                  <td className="min-w-40 max-w-80 leading-relaxed">
+                    {row.reason === 'Customer did not collect the prepared order.'
+                      ? t('inventory.waste.customerNoShow')
+                      : row.reason}
+                  </td>
+                  <td className="max-w-52">
+                    <span className="font-medium">{row.employee.fullName}</span>
+                    <time dateTime={row.createdAt} className="mt-1 block text-xs tabular-nums text-muted-foreground">
+                      {formatDateTime(row.createdAt, { seconds: true })}
+                    </time>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </AdminTable>
+        </div>
+      ) : (
+        <div className="flex flex-col items-center gap-2 px-4 py-12 text-center">
+          <span className="grid size-11 place-items-center rounded-xl bg-muted text-muted-foreground"><ClipboardList size={21} aria-hidden="true" /></span>
+          <p className="font-semibold">{filter ? 'Không có hao hụt cho mã món này' : 'Chưa có bản ghi hao hụt'}</p>
+        </div>
+      )}
+
+      {waste.isSuccess && (page > 1 || waste.data.totalPages > 1) && (
+        <div className="border-t border-border px-4 py-3 sm:px-5">
+          <Pagination page={page} totalPages={Math.max(1, waste.data.totalPages)} onPage={setPage} disabled={waste.isFetching} />
+        </div>
+      )}
+    </section>
+  )
 }
 
 type DraftRow = { id: string; inventoryItemId: string; label: string; quantity: string; unitPrice: string; note: string }

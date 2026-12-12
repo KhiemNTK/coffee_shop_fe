@@ -7,7 +7,7 @@ import { InventoryBulkTab, InventoryWasteTab } from './components/inventory-oper
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { ProcurementTab } from './components/procurement-tab'
 import { InventoryTaxonomy } from './components/inventory-taxonomy'
-import { AlertTriangle, Boxes, History, Plus, RefreshCw } from 'lucide-react'
+import { AlertTriangle, ArrowDownUp, Boxes, ClipboardList, History, Layers, PackageMinus, Plus, RefreshCw } from 'lucide-react'
 import {
   getInventoryItems,
   getReorderAlerts,
@@ -46,13 +46,13 @@ export default function InventoryPage() {
   const canAdjust = canRead && access.has('/inventory_stock_adjust')
 
   const tabs = [
-    { id: 'items', allowed: canRead },
-    { id: 'alerts', allowed: canRead },
-    { id: 'transactions', allowed: canRead },
-    { id: 'procurement', allowed: canReadProcurement },
-    { id: 'waste', allowed: canRead },
-    { id: 'bulk', allowed: canAdjust },
-    { id: 'taxonomy', allowed: canRead },
+    { id: 'items', label: 'Kho hàng & Tồn kho', icon: Boxes, allowed: canRead },
+    { id: 'alerts', label: 'Cảnh báo cần nhập hàng', icon: AlertTriangle, allowed: canRead },
+    { id: 'transactions', label: 'Lịch sử Xuất / Nhập', icon: History, allowed: canRead },
+    { id: 'procurement', label: 'Mua hàng & Kiểm kê', icon: ClipboardList, allowed: canReadProcurement },
+    { id: 'bulk', label: 'Nhập / Xuất nhiều nguyên liệu', icon: ArrowDownUp, allowed: canAdjust },
+    { id: 'waste', label: 'Hao hụt', icon: PackageMinus, allowed: canRead },
+    { id: 'taxonomy', label: 'Nhóm nguyên liệu & đơn vị', icon: Layers, allowed: canRead },
   ] as const
   const [selectedTab, setActiveTab] = useState<(typeof tabs)[number]['id']>('items')
   const activeTab = tabs.find((tab) => tab.id === selectedTab && tab.allowed)?.id
@@ -144,44 +144,52 @@ export default function InventoryPage() {
   })
 
   const alertCount = alertsQuery.isSuccess ? alertsQuery.data.totalItems : undefined
+  const isSettlingSearch = search !== keyword.trim()
 
   return (
-    <div className="admin-page space-y-5">
-      <OperationsHeader
-        title="Quản lý Kho & Nguyên vật liệu"
-        meta="Tồn kho · Định mức · Nhập xuất nguyên liệu"
-        actions={
-          <>
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-10"
-              onClick={() => {
-                if (canRead) {
-                  void itemsQuery.refetch()
-                  void alertsQuery.refetch()
-                  if (activeTab === 'transactions') void transactionsQuery.refetch()
-                }
-                if (canReadProcurement && activeTab === 'procurement') {
-                  void queryClient.invalidateQueries({ queryKey: ['private', employee.id, 'inventory-procurement'] })
-                }
-              }}
-              disabled={itemsQuery.isFetching}
-            >
-              <RefreshCw size={16} aria-hidden="true" />
-              Làm mới
-            </Button>
-            {canCreate && (
-              <Button type="button" className="min-h-10" onClick={() => setCreateDialogOpen(true)}
-                disabled={!categoriesQuery.isSuccess || !unitsQuery.isSuccess || !categoriesQuery.data.length || !unitsQuery.data.length}
-                title="Cần có nhóm kho và đơn vị tính trước khi tạo nguyên liệu">
-                <Plus size={16} aria-hidden="true" />
-                Thêm nguyên liệu
+    <div className="admin-page min-w-0 space-y-5">
+      <div className="rounded-2xl border border-border bg-card p-4 shadow-xs sm:p-5">
+        <OperationsHeader
+          title="Quản lý Kho & Nguyên vật liệu"
+          meta="Tồn kho · Định mức · Nhập xuất nguyên liệu"
+          actions={
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-10"
+                onClick={() => {
+                  if (canRead) {
+                    void itemsQuery.refetch()
+                    void alertsQuery.refetch()
+                    if (activeTab === 'transactions') void transactionsQuery.refetch()
+                    if (activeTab === 'waste') {
+                      void queryClient.invalidateQueries({ queryKey: ['private', employee.id, 'inventory-waste'] })
+                    }
+                  }
+                  if (canReadProcurement && activeTab === 'procurement') {
+                    void queryClient.invalidateQueries({ queryKey: ['private', employee.id, 'inventory-procurement'] })
+                  }
+                }}
+                disabled={itemsQuery.isFetching || alertsQuery.isFetching || transactionsQuery.isFetching}
+              >
+                <RefreshCw size={16} aria-hidden="true" className={cn(
+                  (itemsQuery.isFetching || alertsQuery.isFetching || transactionsQuery.isFetching) && 'motion-safe:animate-spin',
+                )} />
+                Làm mới
               </Button>
-            )}
-          </>
-        }
-      />
+              {canCreate && (
+                <Button type="button" className="min-h-10" onClick={() => setCreateDialogOpen(true)}
+                  disabled={!categoriesQuery.isSuccess || !unitsQuery.isSuccess || !categoriesQuery.data.length || !unitsQuery.data.length}
+                  title="Cần có nhóm kho và đơn vị tính trước khi tạo nguyên liệu">
+                  <Plus size={16} aria-hidden="true" />
+                  Thêm nguyên liệu
+                </Button>
+              )}
+            </>
+          }
+        />
+      </div>
       {canAdjust && <InventoryMovementDialog
         key={employee.id} employeeId={employee.id} target={movement}
         onClose={() => setMovement(null)}
@@ -192,7 +200,7 @@ export default function InventoryPage() {
       />}
       {/* Overview Stats Cards */}
       {canRead && <InventoryKpis
-        totalItems={itemsQuery.isSuccess ? itemsQuery.data.totalItems : undefined}
+        totalItems={itemsQuery.isSuccess && !isSettlingSearch ? itemsQuery.data.totalItems : undefined}
         alertCount={alertCount}
         categoriesCount={categoriesQuery.isSuccess ? categoriesQuery.data.length : undefined}
       />}
@@ -211,88 +219,29 @@ export default function InventoryPage() {
         </div>
       )}
 
-      {/* Tabs Control */}
-      <div className="admin-tabs">
-        {canRead && <Button
-          variant={activeTab === 'waste' ? 'default' : 'outline'}
-          aria-pressed={activeTab === 'waste'}
-          onClick={() => setActiveTab('waste')}
-        >
-          Hao hụt
-        </Button>}
-        {canAdjust && (
-          <Button
-            variant={activeTab === 'bulk' ? 'default' : 'outline'}
-            aria-pressed={activeTab === 'bulk'}
-            onClick={() => setActiveTab('bulk')}
+      <div role="group" aria-label="Nghiệp vụ kho" className="flex flex-wrap gap-1.5 rounded-xl border border-border bg-muted/40 p-1.5">
+        {tabs.filter(tab => tab.allowed).map(({ id, label, icon: Icon }) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={activeTab === id}
+            onClick={() => setActiveTab(id)}
+            className={cn(
+              'flex min-h-11 min-w-0 items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-primary',
+              activeTab === id
+                ? 'bg-card text-primary shadow-xs ring-1 ring-border dark:text-emerald-300'
+                : 'text-muted-foreground hover:bg-card/70 hover:text-foreground',
+            )}
           >
-            Nhập / Xuất nhiều nguyên liệu
-          </Button>
-        )}
-        {canReadProcurement && <Button
-          variant={activeTab === 'procurement' ? 'default' : 'outline'}
-          aria-pressed={activeTab === 'procurement'}
-          onClick={() => setActiveTab('procurement')}
-        >
-          Mua hàng & Kiểm kê
-        </Button>}
-        {canRead && <button
-          type="button"
-          aria-pressed={activeTab === 'items'}
-          onClick={() => setActiveTab('items')}
-          className={cn(
-            'px-4 py-2.5 text-sm font-semibold border-b-2 transition-colors flex items-center gap-2',
-            activeTab === 'items'
-              ? 'border-brand-800 text-brand-900'
-              : 'border-transparent text-muted-foreground hover:text-foreground',
-          )}
-        >
-          <Boxes className="h-4 w-4" />
-          Kho hàng & Tồn kho
-        </button>}
-
-        {canRead && <button
-          type="button"
-          aria-pressed={activeTab === 'alerts'}
-          onClick={() => setActiveTab('alerts')}
-          className={cn(
-            'px-4 py-2.5 text-sm font-semibold border-b-2 transition-colors flex items-center gap-2',
-            activeTab === 'alerts'
-              ? 'border-brand-800 text-brand-900'
-              : 'border-transparent text-muted-foreground hover:text-foreground',
-          )}
-        >
-          <AlertTriangle className="h-4 w-4 text-amber-600" />
-          Cảnh báo cần nhập hàng
-          {alertCount !== undefined && alertCount > 0 && (
-            <Badge variant="destructive" className="h-5 px-1.5 text-[10px]">
-              {alertCount}
-            </Badge>
-          )}
-        </button>}
-
-        {canRead && <button
-          type="button"
-          aria-pressed={activeTab === 'transactions'}
-          onClick={() => setActiveTab('transactions')}
-          className={cn(
-            'px-4 py-2.5 text-sm font-semibold border-b-2 transition-colors flex items-center gap-2',
-            activeTab === 'transactions'
-              ? 'border-brand-800 text-brand-900'
-              : 'border-transparent text-muted-foreground hover:text-foreground',
-          )}
-        >
-          <History className="h-4 w-4" />
-          Lịch sử Xuất / Nhập
-        </button>}
+            <Icon size={17} aria-hidden="true" className={cn('shrink-0', id === 'alerts' && alertCount && 'text-amber-600 dark:text-amber-300')} />
+            <span>{label}</span>
+            {id === 'alerts' && alertCount !== undefined && alertCount > 0 && (
+              <Badge variant="warning" className="shrink-0 tabular-nums">{alertCount}</Badge>
+            )}
+          </button>
+        ))}
       </div>
 
-      {canRead && <Button
-        variant="outline"
-        onClick={() => setActiveTab(activeTab === 'taxonomy' ? 'items' : 'taxonomy')}
-      >
-        Nhóm nguyên liệu & đơn vị
-      </Button>}
       {activeTab === 'taxonomy' && canRead && <InventoryTaxonomy />}
       {activeTab === 'procurement' && canReadProcurement && <ProcurementTab />}
       {activeTab === 'waste' && canRead && <InventoryWasteTab />}
@@ -316,9 +265,9 @@ export default function InventoryPage() {
           setPage={setPage}
           categories={categoriesQuery.data ?? []}
           units={unitsQuery.data ?? []}
-          data={itemsQuery.data}
-          isLoading={itemsQuery.isLoading}
-          isError={itemsQuery.isError}
+          data={isSettlingSearch ? undefined : itemsQuery.data}
+          isLoading={isSettlingSearch || itemsQuery.isLoading}
+          isError={!isSettlingSearch && itemsQuery.isError}
           error={itemsQuery.error}
           isFetching={itemsQuery.isFetching}
           onRefetch={() => void itemsQuery.refetch()}
