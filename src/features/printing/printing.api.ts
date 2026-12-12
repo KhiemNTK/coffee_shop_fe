@@ -2,6 +2,8 @@ import { z } from 'zod'
 import { apiGet, apiMutate } from '@/shared/api/client'
 import { apiIdempotentMutate } from '@/shared/api/idempotency'
 import { paginatedResponseSchema } from '@/shared/api/types'
+import { moneySchema } from '@/shared/api/money'
+import { selectedOptionsSchema } from '@/shared/api/order-options'
 
 export const printingKeys = {
   devices: (employeeId: string) => ['private', employeeId, 'printing', 'devices'] as const,
@@ -150,6 +152,7 @@ export interface ResolvePrintJobDto {
 
 export interface ReprintReceiptDto {
   reason: string
+  previewVersion?: string
   copies?: number
   deviceId?: string
   idempotencyKey?: string
@@ -161,9 +164,50 @@ export interface CreatePrecheckDto {
   promotionId?: string | null
   copies?: number
   idempotencyKey?: string
+  previewVersion?: string
 }
 
+const receiptPayloadSchema = z.object({
+  invoiceNumber: z.string().optional(),
+  paymentMethod: z.string().optional(),
+  createdAt: z.string(),
+  tableName: z.string().nullable(),
+  cashierName: z.string(),
+  subTotal: moneySchema,
+  discountAmount: moneySchema,
+  taxAmount: moneySchema,
+  totalAmount: moneySchema,
+  amountTendered: moneySchema.nullish(),
+  changeAmount: moneySchema.nullish(),
+  items: z.array(z.object({
+    orderItemId: z.string(),
+    name: z.string(),
+    quantity: z.number(),
+    lineTotal: moneySchema,
+    selectedOptions: selectedOptionsSchema,
+  })),
+})
+
+export type ReceiptPreviewPayload = z.infer<typeof receiptPayloadSchema>
+
+const precheckPreviewSchema = z.object({
+  payload: receiptPayloadSchema,
+  version: z.string(),
+})
+
+const receiptPreviewSchema = precheckPreviewSchema.extend({
+  canPrintOriginal: z.boolean(),
+  latestStatus: PrintJobStatusSchema.nullable(),
+})
+
 export const printingApi = {
+  previewPrecheck: (
+    { orderSessionId, orderItemIds, promotionId }: CreatePrecheckDto,
+    signal?: AbortSignal,
+  ) => apiMutate('/printing/prechecks/preview', 'POST', precheckPreviewSchema, {
+    orderSessionId, orderItemIds, promotionId: promotionId ?? null,
+  }, signal),
+
   createPrecheck: (dto: CreatePrecheckDto): Promise<PrintJob> =>
     apiIdempotentMutate('/printing/prechecks', PrintJobSchema, { promotionId: null, copies: 1, ...dto }),
 
@@ -252,6 +296,12 @@ export const printingApi = {
 
   resolveJob: (id: string, dto: ResolvePrintJobDto): Promise<PrintJob> =>
     apiMutate(`/printing/jobs/${id}/resolve`, 'POST', PrintJobSchema, dto),
+
+  previewReceipt: (id: string, signal?: AbortSignal) =>
+    apiGet(`/printing/invoices/${id}/preview`, receiptPreviewSchema, signal, true),
+
+  printReceipt: (id: string, previewVersion: string) =>
+    apiMutate(`/printing/invoices/${id}/print`, 'POST', PrintJobSchema, { previewVersion }),
 
   reprintReceipt: (
     invoiceId: string,

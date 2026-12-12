@@ -18,13 +18,12 @@ import {
   CheckCircle2,
   Coins,
   CreditCard,
-  Printer,
   QrCode,
   Receipt,
   RefreshCw,
   RotateCcw,
 } from 'lucide-react'
-import { printingApi, printingKeys } from '../../printing/printing.api'
+import { ReceiptPrintControl } from '../../printing/receipt-print-control'
 import {
   getInvoiceById,
   voidInvoice,
@@ -67,23 +66,6 @@ export function InvoiceDetailDialog({ invoiceId, onClose, onUpdated }: InvoiceDe
   const [gatewayLocked, setGatewayLocked] = useState(false)
   const [recoveryRequired, setRecoveryRequired] = useState(false)
   const activeTab = cashRefundLocked || remakeLocked ? 'aftersales' : selectedTab
-
-  // In lại hóa đơn (Reprint receipt)
-  const [reprintOpen, setReprintOpen] = useState(false)
-  const [reprintReason, setReprintReason] = useState('Khách hàng yêu cầu in lại hóa đơn')
-  const [reprintSuccess, setReprintSuccess] = useState<string | null>(null)
-
-  const reprintMutation = useMutation({
-    mutationFn: (reason: string) => printingApi.reprintReceipt(invoiceId, { reason }),
-    onSuccess: (job) => {
-      setReprintSuccess(`Đã tạo lệnh in lại hóa đơn #${job.id.slice(0, 8)} thành công.`)
-      setReprintOpen(false)
-      void client.invalidateQueries({ queryKey: printingKeys.jobs(employee.id) })
-    },
-    onError: (err) => {
-      setActionError(errorMessage(err))
-    },
-  })
 
   // Fetch invoice detail
   const invoiceQuery = useQuery({
@@ -416,25 +398,6 @@ export function InvoiceDetailDialog({ invoiceId, onClose, onUpdated }: InvoiceDe
             </div>
           )}
 
-          {reprintSuccess && (
-            <div
-              role="status"
-              className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-800 flex items-center justify-between"
-            >
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-                <span>{reprintSuccess}</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setReprintSuccess(null)}
-                className="text-[11px] text-emerald-700 hover:underline cursor-pointer"
-              >
-                Đóng
-              </button>
-            </div>
-          )}
-
           {invoiceQuery.isLoading && (
             <div className="flex flex-col items-center justify-center py-16 text-muted-foreground gap-2">
               <RefreshCw className="h-5 w-5 animate-spin text-brand-700" />
@@ -674,23 +637,11 @@ export function InvoiceDetailDialog({ invoiceId, onClose, onUpdated }: InvoiceDe
               </Button>
             )}
 
-            {(inv?.paymentStatus === 'PAID' || inv?.paymentStatus === 'PARTIALLY_REFUNDED') &&
-              can('/receipts_reprint') && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={paymentLocked}
-                  onClick={() => {
-                    setActionError(null)
-                    setReprintSuccess(null)
-                    setReprintOpen(true)
-                  }}
-                  className="gap-1.5 text-xs font-semibold cursor-pointer"
-                >
-                  <Printer className="h-3.5 w-3.5 text-primary" /> In lại hóa đơn
-                </Button>
-              )}
+            {(inv?.paymentStatus === 'PAID' ||
+              inv?.paymentStatus === 'PARTIALLY_REFUNDED' ||
+              inv?.paymentStatus === 'REFUNDED') && (
+              <ReceiptPrintControl invoiceId={invoiceId} disabled={paymentLocked} />
+            )}
           </div>
 
           <Button
@@ -757,71 +708,6 @@ export function InvoiceDetailDialog({ invoiceId, onClose, onUpdated }: InvoiceDe
             </Button>
           </div>
         </div>
-      </Dialog>
-
-      {/* Confirmation Dialog to reprint receipt */}
-      <Dialog
-        open={reprintOpen}
-        onClose={() => {
-          if (!reprintMutation.isPending) setReprintOpen(false)
-        }}
-        showCloseButton={!reprintMutation.isPending}
-        maxWidth="sm"
-      >
-        <form
-          onSubmit={(e) => {
-            e.preventDefault()
-            if (reprintReason.trim().length >= 3) {
-              reprintMutation.mutate(reprintReason.trim())
-            }
-          }}
-          className="p-6 space-y-4"
-        >
-          <div className="flex items-center gap-2.5">
-            <Printer className="h-5 w-5 text-primary" />
-            <h3 className="text-lg font-bold text-foreground">In lại hóa đơn</h3>
-          </div>
-          <p className="text-sm text-muted-foreground">
-            Lệnh in lại phiếu thu cho hóa đơn #{inv?.invoiceNumber} sẽ được gửi vào hàng đợi của
-            thiết bị in mặc định.
-          </p>
-          <div className="space-y-1.5">
-            <label htmlFor="reprintReason" className="text-xs font-semibold text-foreground">
-              Lý do in lại <span className="text-destructive">*</span>
-            </label>
-            <Input
-              id="reprintReason"
-              type="text"
-              required
-              minLength={3}
-              maxLength={255}
-              value={reprintReason}
-              onChange={(e) => setReprintReason(e.target.value)}
-              placeholder="VD: Khách làm mất bill, yêu cầu in lại"
-              disabled={reprintMutation.isPending}
-            />
-          </div>
-          <div className="flex items-center justify-end gap-2.5 pt-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={reprintMutation.isPending}
-              onClick={() => setReprintOpen(false)}
-            >
-              Hủy
-            </Button>
-            <Button
-              type="submit"
-              size="sm"
-              disabled={reprintReason.trim().length < 3 || reprintMutation.isPending}
-              isLoading={reprintMutation.isPending}
-              className="gap-1.5 font-bold cursor-pointer"
-            >
-              <Printer className="h-4 w-4" /> Xác nhận in lại
-            </Button>
-          </div>
-        </form>
       </Dialog>
     </Dialog>
   )

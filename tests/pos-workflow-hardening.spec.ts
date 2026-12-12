@@ -276,6 +276,18 @@ const job = {
   invoiceId: id
 }
 
+const previewVersion = 'a'.repeat(64)
+const receiptPayload = {
+  createdAt: date,
+  tableName: 'Bàn A',
+  cashierName: 'Thu ngân',
+  subTotal: '25000',
+  discountAmount: '0',
+  taxAmount: '0',
+  totalAmount: '25000',
+  items: [{ orderItemId: otherId, name: 'Latte', quantity: 1, lineTotal: '25000' }],
+}
+
 test('checkout follows the automatic print job and retries an uncertain reprint with the same key', async ({
   page
 }, info) => {
@@ -283,6 +295,7 @@ test('checkout follows the automatic print job and retries an uncertain reprint 
   await staff(page, [
     '/orders_sessions_read',
     '/invoices_create', '/invoices_pay',
+    '/invoices_read',
     '/print-jobs_read',
     '/receipts_reprint'
   ])
@@ -292,6 +305,14 @@ test('checkout follows the automatic print job and retries an uncertain reprint 
     expect(new URL(route.request().url()).searchParams.get('invoiceId')).toBe(id)
     return route.fulfill({ json: envelope(paged([{ ...job, status }])) })
   })
+  await page.route(`**/api/v1/printing/invoices/${id}/preview`, (route) =>
+    route.fulfill({ json: envelope({
+      payload: { ...receiptPayload, invoiceNumber: 'INV-001' },
+      version: previewVersion,
+      latestStatus: status,
+      canPrintOriginal: false,
+    }) }),
+  )
   await page.route(`**/api/v1/printing/invoices/${id}/reprint`, (route) => {
     writes.push(route.request().postDataJSON())
     if (writes.length === 1)
@@ -302,7 +323,6 @@ test('checkout follows the automatic print job and retries an uncertain reprint 
   await checkout(page)
   const receipt = page.getByRole('region', { name: 'In hóa đơn', exact: true })
   await expect(receipt.getByRole('status')).toHaveText('Đã xếp hàng in, chưa xác nhận in giấy.')
-  await expect(receipt.getByRole('button', { name: 'In lại hóa đơn', exact: true })).toBeDisabled()
   expect(writes).toHaveLength(0)
   await page.clock.pauseAt(new Date(Date.now() + 1000))
   status = 'PRINTED'
@@ -312,23 +332,50 @@ test('checkout follows the automatic print job and retries an uncertain reprint 
       return receipt.getByRole('status').textContent()
     })
     .toBe('Thiết bị đã xác nhận in hóa đơn.')
-  await receipt.getByRole('button', { name: 'In lại hóa đơn', exact: true }).click()
-  await receipt.getByLabel('Lý do in lại').fill('Khách yêu cầu thêm bản in')
-  await receipt.getByRole('button', { name: 'Xác nhận in lại' }).click()
-  await expect(receipt.getByRole('alert')).toBeVisible()
-  await expect(receipt.getByLabel('Lý do in lại')).toBeDisabled()
-  await receipt.getByRole('button', { name: 'Thử lại', exact: true }).click()
+  await page.clock.resume()
+  await receipt.getByRole('button', { name: 'Xem hóa đơn', exact: true }).click()
+  const preview = page.getByRole('dialog', { name: 'Xem hóa đơn', exact: true })
+  await expect(preview.getByText('Latte')).toBeVisible()
+  expect(writes).toHaveLength(0)
+  await preview.getByLabel('Lý do in lại').fill('Khách yêu cầu thêm bản in')
+  await preview.getByRole('button', { name: 'Xác nhận in lại' }).click()
+  await expect(preview.getByRole('alert')).toBeVisible()
+  await expect(preview.getByLabel('Lý do in lại')).toBeDisabled()
+  await preview.getByRole('button', { name: 'Thử lại', exact: true }).click()
   await expect.poll(() => writes.length).toBe(2)
   expect(writes[1]).toEqual(writes[0])
   expect(writes[0]?.idempotencyKey).toEqual(expect.any(String))
-  await expect
-    .poll(async () => {
-      await page.clock.runFor(50)
-      return receipt.getByRole('status').textContent()
-    })
-    .toContain('Đã xếp hàng')
+  await expect(receipt.getByRole('status')).toContainText('Đã xếp hàng')
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   await page.screenshot({ path: info.outputPath('checkout-receipt-queue.png') })
+})
+
+test('manual printing queues the first receipt only after the employee confirms', async ({ page }) => {
+  await staff(page, ['/orders_sessions_read', '/invoices_create', '/invoices_pay', '/invoices_read'])
+  const writes: unknown[] = []
+  await page.route(`**/api/v1/printing/invoices/${id}/preview`, (route) =>
+    route.fulfill({ json: envelope({
+      payload: { ...receiptPayload, invoiceNumber: 'INV-001' },
+      version: previewVersion,
+      latestStatus: writes.length ? 'PENDING' : null,
+      canPrintOriginal: writes.length === 0,
+    }) }),
+  )
+  await page.route(`**/api/v1/printing/invoices/${id}/print`, (route) => {
+    writes.push(route.request().postDataJSON())
+    return route.fulfill({ json: envelope(job) })
+  })
+  await checkout(page)
+  await page.getByRole('button', { name: 'Xem hóa đơn', exact: true }).click()
+  const preview = page.getByRole('dialog', { name: 'Xem hóa đơn', exact: true })
+  await expect(preview.getByText('#INV-001')).toBeVisible()
+  expect(writes).toHaveLength(0)
+  await preview.getByRole('button', { name: 'Đóng', exact: true }).last().click()
+  expect(writes).toHaveLength(0)
+  await page.getByRole('button', { name: 'Xem hóa đơn', exact: true }).click()
+  await preview.getByRole('button', { name: 'Xác nhận in hóa đơn', exact: true }).click()
+  await expect(page.getByText(/Đã xếp hàng in/)).toBeVisible()
+  expect(writes).toEqual([{ previewVersion }])
 })
 
 test('checkout without print permissions never calls print APIs', async ({ page }) => {
@@ -372,17 +419,23 @@ test('pre-check retries the same snapshot without creating an invoice or taking 
       ? route.fulfill({ status: 503, json: { message: 'Unconfirmed print result' } })
       : route.fulfill({ json: envelope({ ...job, type: 'PRECHECK', invoiceId: null, orderSessionId: id }) })
   })
+  await page.route('**/api/v1/printing/prechecks/preview', (route) =>
+    route.fulfill({ json: envelope({ payload: receiptPayload, version: previewVersion }) }),
+  )
   await checkout(page, false)
-  const modal = page.getByRole('dialog')
-  await modal.getByRole('button', { name: 'In tạm tính', exact: true }).click()
-  await expect(modal.getByRole('alert')).toBeVisible()
-  await expect(modal.getByRole('button', { name: 'Xác nhận thanh toán tiền mặt' })).toBeEnabled()
-  await modal.getByRole('button', { name: 'Kiểm tra lại yêu cầu in', exact: true }).click()
-  await expect(modal.getByRole('status')).toContainText('chưa xác nhận in ra giấy')
-  await expect(modal.getByRole('status')).toContainText('Chưa có máy in được gán')
+  const modal = page.getByRole('dialog').first()
+  await modal.getByRole('button', { name: 'Xem phiếu tạm tính', exact: true }).click()
+  const preview = page.getByRole('dialog', { name: 'Xem phiếu tạm tính', exact: true })
+  await expect(preview.getByText('Latte')).toBeVisible()
+  expect(requests).toHaveLength(0)
+  await preview.getByRole('button', { name: 'In tạm tính', exact: true }).click()
+  await expect(preview.getByRole('alert')).toBeVisible()
+  await preview.getByRole('button', { name: 'Kiểm tra lại yêu cầu in', exact: true }).click()
+  const printStatus = modal.getByRole('status').filter({ hasText: 'chưa xác nhận in ra giấy' })
+  await expect(printStatus).toContainText('Chưa có máy in được gán')
   expect(requests).toHaveLength(2)
   expect(requests[1]).toEqual(requests[0])
-  expect(requests[0]).toMatchObject({ orderSessionId: id, orderItemIds: [otherId], promotionId: null })
+  expect(requests[0]).toMatchObject({ orderSessionId: id, orderItemIds: [otherId], promotionId: null, previewVersion })
   expect(requests[0]).not.toHaveProperty('totalAmount')
   expect(settlements).toBe(0)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
