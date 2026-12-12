@@ -3,7 +3,7 @@ import { startTransition, useEffect, useOptimistic, useRef, useState } from 'rea
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useOutletContext, useSearchParams } from 'react-router-dom'
 import { z } from 'zod'
-import { AlertCircle, CheckCircle2, Clock, Package, RefreshCw, Utensils } from 'lucide-react'
+import { AlertCircle, CheckCircle2, Clock, Package, RefreshCw, ShoppingBag, Utensils } from 'lucide-react'
 import type { Session } from '../auth/session'
 import {
   getPendingOnlineOrders,
@@ -17,7 +17,7 @@ import {
 } from './online-orders.api'
 import { kitchenKeys } from '../kitchen/kitchen.api'
 import { errorMessage } from '../../shared/api/client'
-import { Button, OperationsHeader, OperationsSummary, Tabs, TabsList, TabsTrigger } from '../../shared/ui'
+import { Button, OperationsSummary, Tabs, TabsList, TabsTrigger } from '../../shared/ui'
 import { Pagination } from '../../shared/ui/pagination'
 import { StaffPendingOrdersTab } from './components/staff-pending-orders-tab'
 import { PickupCollectionPanel } from '@/features/online-orders/pickup-panels'
@@ -39,6 +39,8 @@ export default function StaffOnlineOrdersPage() {
   const canRead = access.has('/online-orders_read')
   const canReview = access.has('/online-orders_review')
   const canCollect = access.hasAll(...WorkflowPermissions.collectOnlineOrder)
+  const canManageIntake = access.has('/online-orders_manage-intake')
+  const canHandoffByCode = access.has('/orders_items_handoff')
   const [params, setParams] = useSearchParams()
   const activeTab = params.get('tab') === 'fulfillment' ? 'fulfillment' : 'pending'
   const overdueOnly = params.get('overdueOnly') === 'true'
@@ -159,28 +161,40 @@ export default function StaffOnlineOrdersPage() {
     }
   }
   return (
-    <div className="space-y-5">
-      <OperationsHeader title={translate('takeaway.staffHeading')} actions={
+    <div className="min-w-0 space-y-5">
+      <header className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4 shadow-xs sm:p-5">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary dark:text-emerald-300">
+            <ShoppingBag size={22} aria-hidden="true" />
+          </span>
+          <h1 className="min-w-0 text-xl font-bold tracking-tight sm:text-2xl">{translate('takeaway.staffHeading')}</h1>
+        </div>
         <Button
           variant="outline"
           className="min-h-11"
           disabled={current.isFetching || mutation.isPending}
           onClick={() => void refresh()}
         >
-          <RefreshCw size={16} aria-hidden="true" />
+          <RefreshCw size={16} aria-hidden="true" className={current.isFetching ? 'motion-safe:animate-spin' : undefined} />
           {translate('common.refresh')}
         </Button>
-      } />
-      {access.has('/online-orders_manage-intake') && <IntakeControl employeeId={employee.id} />}
-      {access.has('/orders_items_handoff') && <PickupCollectionPanel />}
+      </header>
+      {(canManageIntake || canHandoffByCode) && (
+        <div className={canManageIntake && canHandoffByCode
+          ? 'grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]'
+          : 'min-w-0'}>
+          {canManageIntake && <IntakeControl employeeId={employee.id} />}
+          {canHandoffByCode && <PickupCollectionPanel />}
+        </div>
+      )}
       {notice && (
-        <p role="status" className="flex items-center gap-2 text-sm text-emerald-700">
-          <CheckCircle2 size={18} aria-hidden="true" />
+        <p role="status" className="flex items-center gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-800 dark:text-emerald-300">
+          <CheckCircle2 size={18} className="shrink-0" aria-hidden="true" />
           {notice}
         </p>
       )}
       {actionError && !target && (
-        <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive">
+        <div role="alert" className="flex flex-wrap items-center gap-2 rounded-xl border border-destructive/20 bg-destructive/5 px-4 py-3 text-sm text-destructive">
           <AlertCircle size={18} aria-hidden="true" />
           <p>{actionError}</p>
           {reviewRequired && (
@@ -203,12 +217,12 @@ export default function StaffOnlineOrdersPage() {
             setFilters({ tab: value === 'fulfillment' ? value : null, page: null })
         }}
       >
-        <TabsList className="w-full sm:w-auto">
-          <TabsTrigger value="pending">{translate('takeaway.pending')}</TabsTrigger>
-          <TabsTrigger value="fulfillment">{translate('takeaway.fulfillmentTab')}</TabsTrigger>
+        <TabsList className="grid h-auto w-full grid-cols-[minmax(0,0.7fr)_minmax(0,1.3fr)] gap-1 rounded-xl border border-border p-1 sm:inline-grid sm:w-auto sm:grid-cols-[auto_auto]">
+          <TabsTrigger value="pending" className="min-h-11 whitespace-normal px-3">{translate('takeaway.pending')}</TabsTrigger>
+          <TabsTrigger value="fulfillment" className="min-h-11 whitespace-normal px-3">{translate('takeaway.fulfillmentTab')}</TabsTrigger>
         </TabsList>
       </Tabs>
-      {activeTab === 'pending' && pending.isSuccess && <OperationsSummary label={translate('takeaway.pending')} metrics={[
+      {activeTab === 'pending' && pending.isSuccess && <OperationsSummary variant="cards" className="grid-cols-2" label={translate('takeaway.pending')} metrics={[
         { label: translate('ops.queue.count'), value: pending.data.totalItems, icon: Package },
         { label: translate('ops.queue.expiringCount'), value: pending.data.list.filter(order => {
           const remaining = Date.parse(order.expiresAt) - nowMs

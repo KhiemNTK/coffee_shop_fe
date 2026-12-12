@@ -1,6 +1,7 @@
 import { moneySchema } from '@/shared/api/money'
 import { z } from 'zod'
-import { apiGet, ApiError } from '../../shared/api/client'
+import { apiGet, apiMutate, ApiError } from '../../shared/api/client'
+import { publicFeedbackSchema } from '../online-orders/feedback'
 import { TrackOrderResponseSchema, orderAmountFields, reorderTemplateSchema, withOrderAmounts } from '../online-orders/online-orders.api'
 
 const customerOrdersSchema = z.object({
@@ -22,6 +23,7 @@ const customerOrdersSchema = z.object({
 const customerOrderSchema = TrackOrderResponseSchema.extend({
   customerId: z.uuid(),
   pickupAccessToken: z.string().regex(/^[0-9a-f]{64}$/).nullable(),
+  feedbackEligibleInvoiceIds: z.array(z.uuid()).default([]),
   invoices: z.array(
     z.object({
       id: z.uuid(),
@@ -32,6 +34,9 @@ const customerOrderSchema = TrackOrderResponseSchema.extend({
     }),
   ),
 }).transform(withOrderAmounts)
+
+export const customerOrderDetailKey = (customerId: string, orderId: string | undefined) =>
+  ['customer', customerId, 'order', orderId] as const
 
 async function readCustomerOrder<T extends { customerId: string }>(
   path: string,
@@ -60,6 +65,23 @@ export function getCustomerOrder(customerId: string, id: string, signal?: AbortS
     customerId,
     signal,
   )
+}
+
+export async function submitCustomerOrderFeedback(
+  customerId: string,
+  orderId: string,
+  invoiceId: string,
+  rating: number,
+  comment: string,
+) {
+  const { customerId: authenticatedCustomerId, ...feedback } = await apiMutate(
+    `/customers/orders/${encodeURIComponent(orderId)}/feedback`,
+    'POST',
+    publicFeedbackSchema.extend({ invoiceId: z.uuid(), customerId: z.uuid() }),
+    { expectedCustomerId: customerId, invoiceId, rating, comment: comment.trim() },
+  )
+  if (authenticatedCustomerId !== customerId) throw new ApiError(409, 'CUSTOMER_SESSION_CHANGED')
+  return feedback
 }
 
 export function getCustomerReorderTemplate(customerId: string, id: string, signal?: AbortSignal) {

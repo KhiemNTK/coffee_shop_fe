@@ -72,6 +72,8 @@ export function StaffFulfillmentOrdersTab({
     <div className="space-y-5">
       {!isError && !isLoading && totalItems !== undefined && (
         <OperationsSummary
+          variant="cards"
+          className="grid-cols-2"
           label={translate('takeaway.fulfillmentTab')}
           metrics={[
             { label: translate('ops.queue.count'), value: totalItems, icon: Package },
@@ -99,7 +101,7 @@ export function StaffFulfillmentOrdersTab({
           ]}
         />
       )}
-      <label className="flex min-h-11 items-center gap-2 border-b border-border pb-3 text-sm">
+      <label className="flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-4 py-2 text-sm">
         <input
           type="checkbox"
           checked={overdueOnly}
@@ -109,14 +111,14 @@ export function StaffFulfillmentOrdersTab({
         {translate('takeaway.overdueOnly')}
       </label>
       {isLoading && (
-        <p role="status" className="py-12 text-center text-sm text-muted-foreground">
+        <p role="status" className="rounded-xl border border-border bg-card py-12 text-center text-sm text-muted-foreground">
           {translate('takeaway.loadingFulfillment')}
         </p>
       )}
       {isError && (
         <div
           role="alert"
-          className="flex flex-wrap items-center gap-3 py-4 text-sm text-destructive"
+          className="flex flex-wrap items-center gap-3 rounded-xl border border-destructive/20 bg-card p-4 text-sm text-destructive"
         >
           <AlertCircle size={16} aria-hidden="true" />
           {errorMessage(error)}
@@ -126,8 +128,10 @@ export function StaffFulfillmentOrdersTab({
         </div>
       )}
       {!isLoading && !isError && !orders.length && (
-        <div className="py-12 text-center">
-          <Package size={32} aria-hidden="true" className="mx-auto mb-3 text-muted-foreground" />
+        <div className="rounded-2xl border border-border bg-card px-4 py-10 text-center shadow-xs">
+          <span className="mx-auto mb-3 grid size-12 place-items-center rounded-xl bg-muted text-muted-foreground">
+            <Package size={23} aria-hidden="true" />
+          </span>
           <p className="font-semibold">{translate('takeaway.noPendingPickup')}</p>
         </div>
       )}

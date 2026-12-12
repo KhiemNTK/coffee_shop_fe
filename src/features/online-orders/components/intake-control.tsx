@@ -1,10 +1,10 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Pause, Play, RefreshCw } from 'lucide-react'
+import { Pause, Play, RefreshCw, Store } from 'lucide-react'
 import { getOnlineIntake, onlineOrderKeys, updateOnlineIntake } from '../online-orders.api'
 import { errorMessage } from '../../../shared/api/client'
-import { Button, Input } from '../../../shared/ui'
+import { Badge, Button, Input } from '../../../shared/ui'
 import { formatStoreDateTime } from '../../../shared/lib/store-time'
 
 export function IntakeControl({ employeeId }: { employeeId: string }) {
@@ -77,9 +77,14 @@ export function IntakeControl({ employeeId }: { employeeId: string }) {
     })
   }
   return (
-    <section aria-label={t('intake.title')} className="space-y-3 border-y border-border py-4">
+    <section aria-label={t('intake.title')} className="min-w-0 space-y-4 rounded-2xl border border-border bg-card p-4 shadow-xs sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-base font-semibold">{t('intake.title')}</h2>
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary dark:text-emerald-300">
+            <Store size={18} aria-hidden="true" />
+          </span>
+          <h2 className="text-base font-semibold">{t('intake.title')}</h2>
+        </div>
         <Button
           variant="ghost"
           size="sm"
@@ -100,23 +105,23 @@ export function IntakeControl({ employeeId }: { employeeId: string }) {
         </p>
       ) : (
         <>
-          <p className="text-sm font-medium">
+          <Badge variant={status.data.acceptingOrders ? 'success' : 'warning'} className="min-h-7 rounded-full px-2.5">
             {t(status.data.acceptingOrders ? 'intake.open' : 'takeaway.intakePaused')}
-          </p>
+          </Badge>
           {!status.data.acceptingOrders && (
-            <p className="break-words text-sm text-muted-foreground">
+            <p className="break-words rounded-lg border border-border bg-muted/30 px-3 py-2 text-sm text-muted-foreground">
               {status.data.reason} ·{' '}
               {t('intake.until', { time: formatStoreDateTime(status.data.pausedUntil!) })}
             </p>
           )}
           <form
-            className="flex flex-wrap items-end gap-3"
+            className="flex flex-wrap items-end gap-x-3 gap-y-2.5"
             onSubmit={(event) => {
               event.preventDefault()
               submit(true)
             }}
           >
-            <label htmlFor={`${id}-reason`} className="min-w-0 flex-1 basis-56 space-y-1 text-sm">
+            <label htmlFor={`${id}-reason`} className="min-w-0 basis-full space-y-1.5 text-sm font-medium 2xl:flex-1 2xl:basis-48">
               <span>{t('intake.reason')}</span>
               <Input
                 id={`${id}-reason`}
@@ -127,7 +132,7 @@ export function IntakeControl({ employeeId }: { employeeId: string }) {
                 onChange={(event) => setReason(event.target.value)}
               />
             </label>
-            <label htmlFor={`${id}-minutes`} className="w-28 space-y-1 text-sm">
+            <label htmlFor={`${id}-minutes`} className="w-28 shrink-0 space-y-1.5 text-sm font-medium">
               <span>{t('intake.minutes')}</span>
               <Input
                 id={`${id}-minutes`}
@@ -141,12 +146,12 @@ export function IntakeControl({ employeeId }: { employeeId: string }) {
                 onChange={(event) => setMinutes(event.target.value)}
               />
             </label>
-            <Button type="submit" variant="outline" disabled={blocked || !reason.trim()}>
+            <Button type="submit" variant="outline" className="min-h-10" disabled={blocked || !reason.trim()}>
               <Pause size={16} aria-hidden="true" />
               {t('intake.pause')}
             </Button>
             {!status.data.acceptingOrders && (
-              <Button type="button" disabled={blocked} onClick={() => submit(false)}>
+              <Button type="button" className="min-h-10" disabled={blocked} onClick={() => submit(false)}>
                 <Play size={16} aria-hidden="true" />
                 {t('intake.resume')}
               </Button>

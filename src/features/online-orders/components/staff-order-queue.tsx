@@ -29,9 +29,9 @@ export function StaffOrderQueue<T extends QueueOrder>({
   const selected = orders.find((order) => order.id === selectedId)
   return (
     <div className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-      <section aria-label={translate('ops.queue.title')} className="min-w-0">
-        <h2 className="mb-3 text-sm font-semibold">{translate('ops.queue.title')}</h2>
-        <ul className="divide-y divide-border border-y border-border bg-card">
+      <section aria-label={translate('ops.queue.title')} className="min-w-0 overflow-hidden rounded-2xl border border-border bg-card shadow-xs">
+        <h2 className="border-b border-border px-4 py-3.5 text-base font-semibold sm:px-5">{translate('ops.queue.title')}</h2>
+        <ul className="divide-y divide-border">
           {orders.map((order) => {
             const code = order.id.slice(-8).toUpperCase()
             return (
@@ -48,7 +48,7 @@ export function StaffOrderQueue<T extends QueueOrder>({
                   className={cn(
                     'flex min-h-24 w-full items-start gap-3 border-l-3 px-4 py-4 text-left transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
                     selected?.id === order.id
-                      ? 'border-l-primary bg-primary-light/40'
+                      ? 'border-l-primary bg-primary/10'
                       : 'border-l-transparent hover:bg-muted/40',
                   )}
                 >
@@ -88,7 +88,7 @@ export function StaffOrderQueue<T extends QueueOrder>({
       <aside
         ref={detail}
         aria-label={translate('ops.queue.detail')}
-        className="min-w-0 scroll-mt-28 border-t border-border bg-card p-4 xl:sticky xl:top-20 xl:self-start xl:border-l xl:border-t-0 xl:p-5"
+        className="min-w-0 scroll-mt-28 rounded-2xl border border-border bg-card p-4 shadow-xs xl:sticky xl:top-20 xl:self-start xl:p-5"
       >
         {selected ? children(selected) : (
           <p role="status" className="text-sm text-muted-foreground">

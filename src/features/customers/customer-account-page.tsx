@@ -3,7 +3,7 @@ import { useEffect } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, ArrowRight, Heart, LogOut, RefreshCw, ShoppingBag, Ticket, UserRound } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Clock3, Heart, LogOut, RefreshCw, ShoppingBag, Ticket, UserRound } from 'lucide-react'
 import { SiteHeader } from '@/features/storefront/site-header'
 import { ApiError, errorMessage } from '../../shared/api/client'
 import { Badge, Button } from '../../shared/ui'
@@ -13,11 +13,12 @@ import { formatStoreDateTime } from '../../shared/lib/store-time'
 import { OrderOptions } from '../../shared/ui/order-options'
 import { OrderStatusBadge } from '@/features/online-orders/order-tracking-view'
 import { customerKey, useCustomer, useCustomerLogout } from './customers.api'
-import { getCustomerOrder, getCustomerOrders } from './customer-orders.api'
+import { customerOrderDetailKey, getCustomerOrder, getCustomerOrders } from './customer-orders.api'
 import { CustomerSignIn } from './customer-sign-in'
 import { CustomerPickupCode } from './customer-pickup-code'
 import { FeedbackResponse } from '@/features/online-orders/feedback-response'
 import { OrderTotals } from '@/features/online-orders/order-totals'
+import { CustomerOrderFeedback } from './customer-order-feedback'
 
 const invoiceStatusKeys = {
   UNPAID: 'ops.queue.unpaid',
@@ -29,6 +30,143 @@ const invoiceStatusKeys = {
 
 const accountNavClass = 'inline-flex min-h-11 min-w-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary'
 const orderColumns = 'grid-cols-[minmax(0,1fr)_auto_auto] sm:grid-cols-[minmax(0,1fr)_minmax(7rem,0.55fr)_minmax(6rem,0.45fr)_1.25rem]'
+
+type CustomerOrder = Awaited<ReturnType<typeof getCustomerOrder>>
+
+function CustomerOrderDetail({
+  order,
+  orderId,
+  customerId,
+}: {
+  order: CustomerOrder
+  orderId: string
+  customerId: string
+}) {
+  const { t } = useTranslation()
+  const canShowPickupCode = Boolean(
+    order.pickupAccessToken &&
+      order.accessExpiresAt &&
+      order.status === 'ACCEPTED' &&
+      order.fulfillmentStatus !== 'COLLECTED' &&
+      !order.noShowAt,
+  )
+
+  return (
+    <div className="space-y-5 p-4 sm:p-6">
+      <Link to="/account" className="inline-flex min-h-10 items-center gap-2 text-sm font-medium text-primary hover:underline">
+        <ArrowLeft size={16} aria-hidden="true" />
+        {t('customer.orders')}
+      </Link>
+
+      <div className="rounded-2xl border border-border bg-muted/20 p-4 sm:p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-sm text-muted-foreground">{t('takeaway.reference')}</p>
+            <code className="mt-1 block break-all font-mono text-sm font-semibold tracking-wide text-foreground">{order.requestId}</code>
+          </div>
+          <OrderStatusBadge
+            status={order.status}
+            fulfillmentStatus={order.fulfillmentStatus}
+            waitingForPreparation={order.orderItems.length > 0 && order.orderItems.every(item => item.serveStatus === 'PENDING')}
+          />
+        </div>
+        {order.pickupAt && (
+          <p className="mt-4 flex items-center gap-2 border-t border-border pt-3 text-sm text-muted-foreground">
+            <Clock3 size={16} aria-hidden="true" className="shrink-0" />
+            <span>{t('takeaway.pickupTime')}:</span>
+            <time dateTime={order.pickupAt} className="font-medium text-foreground">{formatStoreDateTime(order.pickupAt)}</time>
+          </p>
+        )}
+      </div>
+
+      {order.feedbackEligibleInvoiceIds.map(invoiceId => (
+        <CustomerOrderFeedback
+          key={`${customerId}:${orderId}:${invoiceId}`}
+          customerId={customerId}
+          orderId={orderId}
+          invoiceId={invoiceId}
+          invoiceNumber={order.invoices.length > 1
+            ? order.invoices.find(invoice => invoice.id === invoiceId)?.invoiceNumber
+            : undefined}
+        />
+      ))}
+      {order.feedback.map(feedback => (
+        <FeedbackResponse key={feedback.id} feedback={feedback} heading={t('customer.feedbackSubmitted')} />
+      ))}
+
+      {canShowPickupCode && order.pickupAccessToken && order.accessExpiresAt && (
+        <CustomerPickupCode
+          key={`${customerId}:${orderId}:${order.pickupAccessToken}`}
+          token={order.pickupAccessToken}
+          expiresAt={order.accessExpiresAt}
+        />
+      )}
+
+      <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1.55fr)_minmax(17rem,0.85fr)] lg:items-start">
+        <section className="min-w-0 rounded-xl border border-border p-4 sm:p-5" aria-label={t('takeaway.itemsPrefix')}>
+          <div className="mb-2 border-b border-border pb-3">
+            <h3 className="font-semibold">{t('takeaway.itemsPrefix')}{order.items.length})</h3>
+          </div>
+          <ul className="divide-y divide-border">
+            {order.items.map((line) => (
+              <li key={line.lineNumber} className="flex min-w-0 items-start justify-between gap-4 py-4 first:pt-3 last:pb-3">
+                <div className="min-w-0 space-y-1.5">
+                  <h4 className="break-words font-medium">{line.quantity} &times; {line.quotedName}</h4>
+                  <OrderOptions options={line.quotedOptions} />
+                  {line.note && <p className="break-words text-sm text-muted-foreground">{line.note}</p>}
+                </div>
+                <p className="shrink-0 text-sm font-semibold tabular-nums">{formatLineAmount(line.quotedUnitPrice, line.quantity)}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <aside className="min-w-0 space-y-4 lg:sticky lg:top-4">
+          <section className="rounded-xl border border-border bg-muted/15 p-4 sm:p-5" aria-label={t('takeaway.quotedTotal')}>
+            <h3 className="mb-4 font-semibold">{t('customer.orderDetail')}</h3>
+            <OrderTotals {...order} />
+            <div className="mt-4 border-t border-border pt-4">
+              <p className="text-xs text-muted-foreground">{t('takeaway.paymentMethod')}</p>
+              <p className="mt-1 font-medium">{t(order.isPaid ? 'common.paid' : 'ops.queue.unpaid')}</p>
+            </div>
+            <Link
+              to={`/account/orders/${orderId}/reorder`}
+              className={cn(buttonVariants({ variant: 'default' }), 'mt-5 flex min-h-11 w-full items-center justify-center gap-2')}
+            >
+              <ShoppingBag size={16} aria-hidden="true" />
+              {t('takeaway.reorderThis')}
+            </Link>
+            <p className="mt-3 text-xs leading-relaxed text-muted-foreground">{t('customer.reorderNotice')}</p>
+          </section>
+
+          {order.invoices.length > 0 && (
+            <section className="rounded-xl border border-border p-4" aria-label={t('pos.invoiceNumber')}>
+              <h3 className="mb-3 text-sm font-semibold">{t('pos.invoiceNumber')}</h3>
+              <ul className="space-y-3">
+                {order.invoices.map((invoice) => (
+                  <li key={invoice.id} className="flex min-w-0 flex-wrap justify-between gap-2 border-t border-border pt-3 text-sm first:border-0 first:pt-0">
+                    <span className="min-w-0 break-all font-mono text-xs">{invoice.invoiceNumber}</span>
+                    <span className="flex shrink-0 gap-2 font-medium tabular-nums">
+                      {formatPrice(invoice.totalAmount)}
+                      <span className="font-normal text-muted-foreground">{t(invoiceStatusKeys[invoice.paymentStatus as keyof typeof invoiceStatusKeys] ?? 'common.unknown')}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </aside>
+      </div>
+
+      {(order.rejectionReason || order.cancellationReason) && (
+        <p className="rounded-lg border border-destructive/20 bg-destructive/5 p-4 text-sm leading-relaxed text-destructive">
+          <span className="font-semibold">{t('common.reasonPrefix')}</span>{' '}
+          {order.rejectionReason ?? order.cancellationReason}
+        </p>
+      )}
+    </div>
+  )
+}
 
 export default function CustomerAccountPage() {
   const { t } = useTranslation()
@@ -48,7 +186,7 @@ export default function CustomerAccountPage() {
     gcTime: 60000,
   })
   const detail = useQuery({
-    queryKey: ['customer', id, 'order', orderId],
+    queryKey: customerOrderDetailKey(id, orderId),
     queryFn: ({ signal }) => getCustomerOrder(id, orderId!, signal),
     enabled: Boolean(id && orderId),
     retry: false,
@@ -73,6 +211,34 @@ export default function CustomerAccountPage() {
     )
       void client.invalidateQueries({ queryKey: customerKey })
   }, [client, error])
+
+  if (customer.isSuccess && !id) {
+    return (
+      <div className="min-h-screen bg-background">
+        <SiteHeader />
+        <main className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 sm:py-10">
+          <div className="grid overflow-hidden rounded-2xl border border-border bg-card shadow-xs md:grid-cols-[minmax(0,0.85fr)_minmax(0,1fr)]">
+            <aside className="relative hidden overflow-hidden bg-emerald-950 text-white md:flex md:flex-col">
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 bg-cover bg-center md:bg-[url('/hero-coffee-640.webp')]"
+              />
+              <div aria-hidden="true" className="absolute inset-0 bg-linear-to-t from-emerald-950 via-emerald-950/55 to-emerald-950/5" />
+              <div className="relative mt-auto space-y-4 p-6 lg:p-8">
+                <p className="text-xl font-semibold tracking-tight">{t('customer.account')}</p>
+                <ul className="space-y-2.5 text-sm font-medium text-white/95">
+                  <li className="flex items-center gap-2.5"><ShoppingBag size={17} aria-hidden="true" />{t('customer.orders')}</li>
+                  <li className="flex items-center gap-2.5"><Heart size={17} aria-hidden="true" />{t('wishlist.title')}</li>
+                  <li className="flex items-center gap-2.5"><Ticket size={17} aria-hidden="true" />{t('voucher.wallet')}</li>
+                </ul>
+              </div>
+            </aside>
+            <CustomerSignIn accountPanel returnTo={orderId ? `/account/orders/${orderId}` : '/account'} />
+          </div>
+        </main>
+      </div>
+    )
+  }
 
   return (
     <div className="min-h-screen bg-background">
@@ -106,8 +272,6 @@ export default function CustomerAccountPage() {
               {t('common.retry')}
             </Button>
           </>
-        ) : !id ? (
-          <CustomerSignIn returnTo={orderId ? `/account/orders/${orderId}` : '/account'} />
         ) : (
           <>
             <nav
@@ -150,102 +314,7 @@ export default function CustomerAccountPage() {
               ) : active.isPending ? (
                 <p role="status" className="p-4 text-sm text-muted-foreground sm:p-6">{t('common.loading')}</p>
               ) : orderId && detail.data ? (
-                <div className="space-y-5 p-4 sm:p-6">
-                  <Link
-                    to="/account"
-                    className="inline-flex min-h-11 items-center gap-2 text-sm text-primary"
-                  >
-                    <ArrowLeft size={16} aria-hidden="true" />
-                    {t('customer.orders')}
-                  </Link>
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-muted/30 p-4">
-                    <div className="min-w-0 space-y-1">
-                      <p className="text-xs font-medium text-muted-foreground">{t('takeaway.reference')}</p>
-                      <code className="break-all text-sm">{detail.data.requestId}</code>
-                    </div>
-                    <OrderStatusBadge
-                      status={detail.data.status}
-                      fulfillmentStatus={detail.data.fulfillmentStatus}
-                      waitingForPreparation={detail.data.orderItems.length > 0 && detail.data.orderItems.every(item => item.serveStatus === 'PENDING')}
-                    />
-                  </div>
-                  {detail.data.pickupAt && (
-                    <p className="text-sm">
-                      {t('takeaway.pickupTime')}: {formatStoreDateTime(detail.data.pickupAt)}
-                    </p>
-                  )}
-                  {detail.data.pickupAccessToken &&
-                    detail.data.accessExpiresAt &&
-                    detail.data.status === 'ACCEPTED' &&
-                    detail.data.fulfillmentStatus !== 'COLLECTED' &&
-                    !detail.data.noShowAt && (
-                      <CustomerPickupCode
-                        key={`${id}:${orderId}:${detail.data.pickupAccessToken}`}
-                        token={detail.data.pickupAccessToken}
-                        expiresAt={detail.data.accessExpiresAt}
-                      />
-                    )}
-                  <ul className="divide-y divide-border">
-                    {detail.data.items.map((line) => (
-                      <li
-                        key={line.lineNumber}
-                        className="flex items-start justify-between gap-4 py-4"
-                      >
-                        <div className="min-w-0 space-y-1">
-                          <h3 className="break-words font-medium">
-                            {line.quantity} × {line.quotedName}
-                          </h3>
-                          <OrderOptions options={line.quotedOptions} />
-                          {line.note && (
-                            <p className="break-words text-sm text-muted-foreground">{line.note}</p>
-                          )}
-                        </div>
-                        <p className="shrink-0 text-sm font-semibold">
-                          {formatLineAmount(line.quotedUnitPrice, line.quantity)}
-                        </p>
-                      </li>
-                    ))}
-                  </ul>
-                  <OrderTotals {...detail.data} />
-                  {detail.data.feedback.map(feedback => <FeedbackResponse key={feedback.id} feedback={feedback} />)}
-                  {detail.data.invoices.length ? (
-                    <ul className="space-y-2 border-t border-border pt-4">
-                      {detail.data.invoices.map((invoice) => (
-                        <li key={invoice.id} className="flex flex-wrap justify-between gap-3 text-sm">
-                          <span className="break-all">
-                            {t('pos.invoiceNumber')} {invoice.invoiceNumber}
-                          </span>
-                          <span>
-                            {formatPrice(invoice.totalAmount)} ·{' '}
-                            {t(
-                              invoiceStatusKeys[
-                                invoice.paymentStatus as keyof typeof invoiceStatusKeys
-                              ] ?? 'common.unknown',
-                            )}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="text-sm">
-                      {t(detail.data.isPaid ? 'common.paid' : 'ops.queue.unpaid')}
-                    </p>
-                  )}
-                  {(detail.data.rejectionReason || detail.data.cancellationReason) && (
-                    <p className="break-words text-sm">
-                      {t('common.reasonPrefix')}{' '}
-                      {detail.data.rejectionReason ?? detail.data.cancellationReason}
-                    </p>
-                  )}
-                  <Link
-                    to={`/account/orders/${orderId}/reorder`}
-                    className="inline-flex min-h-11 items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
-                  >
-                    <ShoppingBag size={16} aria-hidden="true" />
-                    {t('takeaway.reorderThis')}
-                  </Link>
-                  <p className="text-xs text-muted-foreground">{t('customer.reorderNotice')}</p>
-                </div>
+                <CustomerOrderDetail order={detail.data} orderId={orderId} customerId={id} />
               ) : orders.data?.list.length ? (
                 <>
                   <div aria-hidden="true" className={cn('hidden gap-3 border-b border-border bg-muted/30 px-6 py-3 text-xs font-semibold text-muted-foreground sm:grid', orderColumns)}>

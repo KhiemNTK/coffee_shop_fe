@@ -40,13 +40,13 @@ export function StaffPendingOrdersTab({
   const { t: translate } = useTranslation()
   if (isLoading)
     return (
-      <p role="status" className="py-12 text-center text-sm text-muted-foreground">
+      <p role="status" className="rounded-xl border border-border bg-card py-12 text-center text-sm text-muted-foreground">
         {translate('takeaway.loadingPending')}
       </p>
     )
   if (isError)
     return (
-      <div role="alert" className="flex flex-wrap items-center gap-3 py-4 text-sm text-destructive">
+      <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-destructive/20 bg-card p-4 text-sm text-destructive">
         {errorMessage(error)}
         <Button variant="outline" onClick={onRefetch}>
           {translate('common.retry')}
@@ -55,8 +55,10 @@ export function StaffPendingOrdersTab({
     )
   if (!orders.length)
     return (
-      <div className="py-12 text-center">
-        <Package size={32} aria-hidden="true" className="mx-auto mb-3 text-muted-foreground" />
+      <div className="rounded-2xl border border-border bg-card px-4 py-10 text-center shadow-xs">
+        <span className="mx-auto mb-3 grid size-12 place-items-center rounded-xl bg-muted text-muted-foreground">
+          <Package size={23} aria-hidden="true" />
+        </span>
         <p className="font-semibold">{translate('takeaway.noPending')}</p>
       </div>
     )

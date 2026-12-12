@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useOutletContext } from 'react-router-dom'
 import { Copy, QrCode, RefreshCw, RotateCw, Ban, Check } from 'lucide-react'
 import type { Session } from '@/features/auth/session'
-import { Button, Input } from '@/shared/ui/index'
+import { Badge, Button, Input } from '@/shared/ui/index'
 import { PaymentQr } from '@/shared/ui/payment-qr'
 import { errorMessage } from '@/shared/api/client'
 import { onlineOrderKeys } from '@/features/online-orders/online-orders.api'
@@ -146,11 +146,19 @@ export function PickupCollectionPanel() {
   return (
     <section
       aria-label={translate('takeaway.handoffCode')}
-      className="space-y-3 border-y border-border bg-card px-4 py-4"
+      className="min-w-0 space-y-4 rounded-2xl border border-border bg-card p-4 shadow-xs sm:p-5"
     >
-      <h2 className="text-sm font-semibold">{translate('takeaway.handoffCode')}</h2>
+      <div className="flex min-w-0 items-start gap-3">
+        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary dark:text-emerald-300">
+          <QrCode size={18} aria-hidden="true" />
+        </span>
+        <div className="min-w-0">
+          <h2 className="text-base font-semibold">{translate('takeaway.handoffCode')}</h2>
+          <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{translate('takeaway.handoffLinkHint')}</p>
+        </div>
+      </div>
       <form
-        className="flex flex-wrap gap-2"
+        className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]"
         onSubmit={(event) => {
           event.preventDefault()
           const parsed = parsePickupLink(value)
@@ -167,25 +175,27 @@ export function PickupCollectionPanel() {
           type="password"
           placeholder={translate('takeaway.pickupLink')}
           autoComplete="off"
+          aria-invalid={invalid}
           value={value}
           disabled={collect.isPending}
           onChange={(event) => {
             setValue(event.target.value)
+            setInvalid(false)
             setCredential(null)
             collect.reset()
           }}
-          className="min-h-11 min-w-0 flex-1"
+          className="min-h-11 min-w-0"
         />
         <Button type="submit" className="min-h-11" disabled={!value.trim() || collect.isPending}>
           <QrCode size={16} aria-hidden="true" />
           {translate('takeaway.check')}
         </Button>
       </form>
-      {invalid && <p role="alert">{translate('takeaway.invalidLink')}</p>}
-      {status.isFetching && <p role="status">{translate('takeaway.checking')}</p>}
-      {status.isError && <p role="alert">{errorMessage(status.error)}</p>}
+      {invalid && <p role="alert" className="text-sm text-destructive">{translate('takeaway.invalidLink')}</p>}
+      {status.isFetching && <p role="status" className="text-sm text-muted-foreground">{translate('takeaway.checking')}</p>}
+      {status.isError && <p role="alert" className="break-words text-sm text-destructive">{errorMessage(status.error)}</p>}
       {collect.isError && (
-        <p role="alert">
+        <p role="alert" className="break-words rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive">
           {errorMessage(collect.error)} {translate('takeaway.reviewHandoff')}
         </p>
       )}
@@ -202,14 +212,14 @@ export function PickupCollectionPanel() {
             <RefreshCw size={16} />
             {translate('takeaway.checkAgain')}
           </Button>
-          <ul className="divide-y divide-border">
+          <ul className="divide-y divide-border rounded-xl border border-border">
             {status.data.items.map((item) => (
-              <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                <span>
+              <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 text-sm">
+                <span className="min-w-0 break-words font-medium">
                   {item.quantity} × {item.name}
                 </span>
                 {item.serveStatus === 'SERVED' ? (
-                  <span>{translate('takeaway.received')}</span>
+                  <Badge variant="success">{translate('takeaway.received')}</Badge>
                 ) : (
                   <Button
                     size="sm"

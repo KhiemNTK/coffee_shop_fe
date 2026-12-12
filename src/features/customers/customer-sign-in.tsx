@@ -31,7 +31,13 @@ const intentSchema = z.object({
   favoriteItemId: z.uuid().optional(),
 })
 
-export function CustomerSignIn({ returnTo = '/account' }: { returnTo?: string }) {
+export function CustomerSignIn({
+  returnTo = '/account',
+  accountPanel = false,
+}: {
+  returnTo?: string
+  accountPanel?: boolean
+}) {
   const { t } = useTranslation()
   const client = useQueryClient()
   const customer = useCustomer()
@@ -133,23 +139,36 @@ export function CustomerSignIn({ returnTo = '/account' }: { returnTo?: string })
 
   return (
     <section
-      className="customer-sign-in mx-auto w-full max-w-md space-y-5 py-6"
+      className={accountPanel
+        ? 'mx-auto w-full min-w-0 max-w-lg space-y-5 p-5 sm:p-8 lg:p-10'
+        : 'customer-sign-in mx-auto w-full max-w-md space-y-5 py-6'}
       aria-label={t('wishlist.customerSignIn')}
     >
-      <div className="flex items-center gap-3">
-        <span className="sign-in-form__icon">
-          <Heart size={21} aria-hidden="true" />
-        </span>
-        <p className="text-xs font-semibold text-muted-foreground">{t('auth.customerHeading')}</p>
-      </div>
-      <h2 className="text-2xl font-bold">{t('wishlist.customerSignIn')}</h2>
-      <p className="text-sm leading-relaxed text-muted-foreground">
-        {t('customer.signInDescription')}
-      </p>
-      {!customer.data && (
-        <p className="text-sm leading-relaxed text-muted-foreground">
-          {t('customer.googleRegistration')}
-        </p>
+      {accountPanel ? (
+        <div className="space-y-2">
+          <h1 className="text-2xl font-bold tracking-tight">{t('wishlist.customerSignIn')}</h1>
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            {t('customer.accountGoogleSignIn')}
+          </p>
+        </div>
+      ) : (
+        <>
+          <div className="flex items-center gap-3">
+            <span className="sign-in-form__icon">
+              <Heart size={21} aria-hidden="true" />
+            </span>
+            <p className="text-xs font-semibold text-muted-foreground">{t('auth.customerHeading')}</p>
+          </div>
+          <h2 className="text-2xl font-bold">{t('wishlist.customerSignIn')}</h2>
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            {t('customer.signInDescription')}
+          </p>
+          {!customer.data && (
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              {t('customer.googleRegistration')}
+            </p>
+          )}
+        </>
       )}
       {failure && (
         <div
@@ -225,6 +244,7 @@ export function CustomerSignIn({ returnTo = '/account' }: { returnTo?: string })
         </div>
       )}
       <div className="flex flex-col items-center gap-3 border-t border-border pt-5 text-sm">
+        {accountPanel && <p className="text-center text-sm text-muted-foreground">{t('customer.accountGuestHint')}</p>}
         <Link
           to="/menu"
           className={buttonVariants({ variant: 'outline', className: 'min-h-11 w-full gap-2' })}
