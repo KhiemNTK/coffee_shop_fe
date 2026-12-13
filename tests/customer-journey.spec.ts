@@ -344,7 +344,9 @@ test('customer history shows public feedback resolution without an active pickup
   const state = await setup(page, context)
   state.resolvedFeedback = true
   await page.goto(`/account/orders/${orderId}`)
-  const response = page.getByRole('region', { name: 'Phản hồi và trả lời từ quán', exact: true })
+  const response = page.getByRole('region', { name: 'Đã đánh giá', exact: true })
+  await expect(response.getByRole('heading', { name: 'Phản hồi từ quán' })).toBeVisible()
+  await expect(response).toContainText('Nhận món chậm')
   await expect(response).toContainText('Quán đã liên hệ và giải quyết việc giao món chậm.')
   await expect(page.getByText('Internal staff note must never be displayed')).toHaveCount(0)
   await expect(page.getByRole('region', { name: 'Mã nhận món', exact: true })).toHaveCount(0)
