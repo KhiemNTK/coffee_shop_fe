@@ -10,7 +10,11 @@ export const diningTableSchema = z.object({
   id: z.uuid(),
   name: z.string(),
   status: z.enum(['EMPTY', 'OCCUPIED', 'RESERVED']),
-  orderSessions: z.array(z.object({ id: z.uuid(), sessionStatus: z.string() })).default([]),
+  orderSessions: z.array(z.object({
+    id: z.uuid(),
+    sessionStatus: z.string(),
+    mergeBlocked: z.boolean().optional(),
+  })).default([]),
 })
 
 export const activeSessionSchema = z.object({

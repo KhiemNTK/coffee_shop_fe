@@ -175,7 +175,7 @@ export function DiningTablesTable({
                           <ArrowRightLeft className="h-4 w-4" />
                         </button>
                       )}
-                      {table.status !== 'EMPTY' && canClear && (
+                      {table.status === 'OCCUPIED' && canClear && (
                         <button
                           type="button"
                           onClick={() => onClear(table)}

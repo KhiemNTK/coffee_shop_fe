@@ -71,11 +71,15 @@ function SessionActionDialog({
     queryKey: posKeys.tables(employee.id),
     queryFn: ({ signal }) => getDiningTables(signal),
     enabled: allowed,
+    refetchInterval: 10_000,
   })
   const choices =
     tables.data?.filter(
       (table) =>
-        table.id !== session.table?.id && table.status === (mode === 'merge' ? 'OCCUPIED' : 'EMPTY')
+        table.id !== session.table?.id &&
+        (mode === 'merge'
+          ? table.status === 'OCCUPIED' && table.orderSessions.length > 0
+          : table.status === 'EMPTY')
     ) ?? []
   const items = snapshot
     .filter((item) => Number(quantities[item.id] || 0) > 0)
@@ -93,10 +97,13 @@ function SessionActionDialog({
       (value > 0 && value < item.quantity && item.serveStatus !== 'PENDING')
     )
   })
+  const targetBlocked = mode === 'merge' &&
+    choices.find((table) => table.id === target)?.orderSessions[0]?.mergeBlocked === true
+  const sourceBlocked = mode === 'merge' && session.orderItems.some((item) => item.isPaid || item.invoiceId)
   const eligible =
     !allowed ? false : mode === 'split'
       ? items.length > 0 && !invalid
-      : !session.orderItems.some((item) => item.isPaid || item.invoiceId)
+      : !sourceBlocked && !targetBlocked && Boolean(destinationSessionId)
   const mutation = useMutation({
     mutationFn: () => {
       if (mode === 'merge') {
@@ -164,11 +171,14 @@ function SessionActionDialog({
               }}
             >
               <option value="">{translate('pos.chooseTable')}</option>
-              {choices.map((table) => (
-                <option key={table.id} value={table.id}>
-                  {table.name}
-                </option>
-              ))}
+              {choices.map((table) => {
+                const blocked = mode === 'merge' && table.orderSessions[0]?.mergeBlocked
+                return (
+                  <option key={table.id} value={table.id} disabled={blocked}>
+                    {blocked ? translate('pos.mergeBlockedTable', { table: table.name }) : table.name}
+                  </option>
+                )
+              })}
             </select>
           </label>
           {tables.isError && <p role="alert">{errorMessage(tables.error)}</p>}
@@ -195,7 +205,7 @@ function SessionActionDialog({
               </label>
             ))}
         </fieldset>
-        {mode === 'merge' && !eligible && <p role="alert">{translate('pos.noInvoicedMerge')}</p>}
+        {(sourceBlocked || targetBlocked) && <p role="alert">{translate('pos.noInvoicedMerge')}</p>}
         {review && (
           <p>
             {translate('pos.confirmTransfer')}{' '}

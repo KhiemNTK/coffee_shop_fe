@@ -52,7 +52,7 @@ export function DiningTablesGrid({
         const isOver24h = isSessionOver24h(activeSession?.createdAt)
         const canManageTable = canUpdate || (table.status === 'EMPTY'
           ? canDelete
-          : canClear || (table.status === 'OCCUPIED' && canTransfer))
+          : table.status === 'OCCUPIED' && (canClear || canTransfer))
 
         return (
           <div
@@ -236,7 +236,7 @@ export function DiningTablesGrid({
                   )}
 
                   {/* Clear Table (if occupied or reserved) */}
-                  {table.status !== 'EMPTY' && canClear && (
+                  {table.status === 'OCCUPIED' && canClear && (
                     <button
                       type="button"
                       onClick={() => onClear(table)}
