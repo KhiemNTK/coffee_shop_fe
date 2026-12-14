@@ -97,6 +97,7 @@ export default function CartPage() {
                     </div>
                     <div className="min-w-0 space-y-1.5">
                       <h2 className="break-words font-semibold leading-snug">{item.menuItem.name}</h2>
+                      {item.menuUnavailable && <p className="text-sm font-medium text-destructive">{t('takeaway.unavailableItem')}</p>}
                       {item.selectedOptionIds.length > 0 && <p className="break-words text-sm text-muted-foreground">
                         {item.menuItem.optionGroups.flatMap((group) => group.options)
                           .filter((option) => item.selectedOptionIds.includes(option.id))
@@ -156,7 +157,7 @@ export default function CartPage() {
                 <span className="text-sm text-muted-foreground">{t('takeaway.quotedTotal')}</span>
                 <strong className="text-2xl tabular-nums">{formatPrice(cart.subtotal)}</strong>
               </div>
-              <Button className="min-h-11 w-full whitespace-normal" onClick={() => setCheckout(true)}>
+              <Button className="min-h-11 w-full whitespace-normal" disabled={cart.items.some((item) => item.menuUnavailable)} onClick={() => setCheckout(true)}>
                 {t('customer.checkout')}
                 <ArrowRight size={16} className="shrink-0" aria-hidden="true" />
               </Button>

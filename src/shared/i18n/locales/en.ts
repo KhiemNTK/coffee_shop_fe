@@ -1486,6 +1486,7 @@ const en: Record<keyof typeof vi, string> = {
   'takeaway.reorderUncertain':
     'The order is unconfirmed. Resend the same details to check; do not create another order.',
   'takeaway.unavailableItem': 'This item or option is no longer available',
+  'takeaway.refreshVoucherPrice': 'An item price changed. Submitting will refresh the voucher total for your confirmation.',
   'takeaway.previousPrice': 'Previous price:',
   'takeaway.currentTotal': 'Current total:',
   'takeaway.orderingUnavailable': 'Ordering is unavailable. Please contact the shop.',

@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { lazy, Suspense, type ComponentType } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { MenuPage } from '../features/menu/menu-page'
+import { StorefrontMenuLayout } from '../features/storefront/storefront-menu-layout'
 import { authConfig } from '../features/auth/auth.config'
 import { PermissionGate, StaffLayout } from '../features/auth/staff-layout'
 
@@ -112,21 +113,23 @@ export function AppRouter() {
         }
       >
         <Routes>
-          <Route path="/" element={<MenuPage />} />
-          <Route path="/menu" element={<MenuPage catalogOnly />} />
+          <Route element={<StorefrontMenuLayout />}>
+            <Route path="/" element={<MenuPage />} />
+            <Route path="/menu" element={<MenuPage catalogOnly />} />
+            <Route path="/wishlist" element={<WishlistPage />} />
+            <Route element={<OnlineOrderRecoveryGate />}>
+              <Route path="/cart" element={<CartPage />} />
+              <Route path="/account/orders/:orderId/reorder" element={<ReorderPage />} />
+              <Route path="/order" element={<OnlineOrderPage />} />
+              <Route path="/reorder" element={<ReorderPage />} />
+            </Route>
+          </Route>
           <Route path="/about" element={<StoreInformationPage section="about" />} />
           <Route path="/contact" element={<StoreInformationPage section="contact" />} />
-          <Route path="/wishlist" element={<WishlistPage />} />
           <Route path="/customer/sign-in" element={<CustomerSignInPage />} />
           <Route path="/account" element={<CustomerAccountPage />} />
           <Route path="/account/vouchers" element={<VoucherWalletPage />} />
           <Route path="/account/orders/:orderId" element={<CustomerAccountPage />} />
-          <Route element={<OnlineOrderRecoveryGate />}>
-            <Route path="/cart" element={<CartPage />} />
-            <Route path="/account/orders/:orderId/reorder" element={<ReorderPage />} />
-            <Route path="/order" element={<OnlineOrderPage />} />
-            <Route path="/reorder" element={<ReorderPage />} />
-          </Route>
           <Route path="/pickup" element={<PickupPage />} />
           <Route path="/reservations" element={<PublicReservationsPage />} />
           <Route path="/sign-in" element={<SignInPage />} />

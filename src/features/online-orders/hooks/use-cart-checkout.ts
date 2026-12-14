@@ -5,7 +5,7 @@ import { useRetryAfter } from '@/shared/api/use-retry-after'
 import { ApiError } from '@/shared/api/client'
 import { minorAmount } from '@/shared/lib/money'
 import { isValidPhone, normalizePhone } from '@/shared/lib/phone'
-import type { MenuItem } from '@/features/menu/menu.api'
+import { usePublicMenuSelection, type MenuItem } from '@/features/menu/menu.api'
 import { customerKey, useCustomer } from '@/features/customers/customers.api'
 import { getOnlineRecommendations } from '@/features/recommendations/recommendations.api'
 import { getCustomerVouchers } from '@/features/vouchers/vouchers.api'
@@ -14,7 +14,7 @@ import {
   getOnlineAvailability, quoteOnlineOrder, quoteCustomerOrder,
   type CustomerOrderQuote, type OnlineOrderQuote, type CreateOnlineOrderPayload,
 } from '../online-orders.api'
-import { cartSubtotal, type CartItem } from '../cart'
+import { cartSubtotal, withCurrentMenuItem, type CartItem } from '../cart'
 import type { CartCheckoutProps } from '../online-orders.types'
 import { quoteMatchesBasket, useBasketQuote } from './use-basket-quote'
 
@@ -79,7 +79,14 @@ export function useCartCheckout({ cart, showCartRecommendations, onClose, onAppe
   const flight = useRef(false)
   const uncertain = useRef(false)
   const errorRef = useRef<HTMLDivElement>(null)
-  const checkoutCart = [...cart, ...extras]
+  const locked = submittedPayload !== null
+  const { data: extraItems } = usePublicMenuSelection(
+    locked ? [] : extras.map((line) => line.menuItem.id),
+  )
+  const currentExtras = extraItems
+    ? extras.map((line) => withCurrentMenuItem(line, extraItems.find((item) => item.id === line.menuItem.id)))
+    : extras
+  const checkoutCart = [...cart, ...currentExtras]
   const items = checkoutCart.map((item) => ({
     menuItemId: item.menuItem.id,
     quantity: item.quantity,
@@ -93,7 +100,10 @@ export function useCartCheckout({ cart, showCartRecommendations, onClose, onAppe
     (activeQuote && isCustomerQuote(activeQuote) ? activeQuote.totalAmount : subtotal)
   const discountAmount = activeQuote && isCustomerQuote(activeQuote) ? activeQuote.discountAmount : '0'
   const voucher = activeQuote && isCustomerQuote(activeQuote) ? activeQuote.voucher : null
-  const locked = submittedPayload !== null
+  const menuBlocked = !locked && checkoutCart.some((item) => item.menuUnavailable)
+  const menuPriceChanged = !locked && !menuBlocked && Boolean(review && voucher &&
+    activeQuote?.items.some((line, index) =>
+      minorAmount(line.unitPrice) !== minorAmount(checkoutCart[index]!.calculatedUnitPrice)))
   const recovering = locked && !recoveryMissing
   const basketQuote = useBasketQuote(items, !locked)
   const currentStockFailure = stockFailure?.basketKey === basketKey ? stockFailure : null
@@ -173,7 +183,7 @@ export function useCartCheckout({ cart, showCartRecommendations, onClose, onAppe
     (isScheduled || availability.data.acceptingAsap)
   function closeDrawer() {
     if (flight.current || locked) return
-    onAppendItems(extras)
+    onAppendItems(currentExtras)
     onClose()
   }
 
@@ -309,7 +319,7 @@ export function useCartCheckout({ cart, showCartRecommendations, onClose, onAppe
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
-    if (retryWait || flight.current || stockBlocked) return
+    if (retryWait || flight.current || stockBlocked || menuBlocked) return
     setFormError(null)
     if (customer.isPending || customer.isError) {
       setFormError(translate('customer.checkSession'))
@@ -459,7 +469,7 @@ export function useCartCheckout({ cart, showCartRecommendations, onClose, onAppe
     retryWait,
     review,
     setReview,
-    extras,
+    extras: currentExtras,
     setExtras,
     customizingItem,
     setCustomizingItem,
@@ -468,6 +478,8 @@ export function useCartCheckout({ cart, showCartRecommendations, onClose, onAppe
     checkoutCart,
     basketQuote,
     stockBlocked,
+    menuBlocked,
+    menuPriceChanged,
     stockQuote,
     refreshStock,
     activeQuote,

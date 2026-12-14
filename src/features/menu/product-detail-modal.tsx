@@ -7,14 +7,14 @@ import {
   Plus,
   X,
 } from 'lucide-react'
-import { type MenuItem } from '@/features/menu/menu.api'
+import { useCurrentPublicMenuItem, type MenuItem } from '@/features/menu/menu.api'
 import { Button, Dialog, cn } from '@/shared/ui/index'
 import { type CartItem } from '@/features/online-orders/cart'
 import { FavoriteButton } from '@/features/customers/favorite-button'
 import { ProductImage } from '@/features/menu/product-image'
 
 export function ProductDetailModal({
-  item,
+  item: initialItem,
   onClose,
   onConfirm,
 }: {
@@ -23,11 +23,12 @@ export function ProductDetailModal({
   onConfirm: (cartItem: CartItem) => void
 }) {
   const { t } = useTranslation()
+  const { item, unavailable } = useCurrentPublicMenuItem(initialItem)
   const [quantity, setQuantity] = useState(1)
   const [note, setNote] = useState('')
 
   // Map optionGroupId -> selected optionId(s)
-  const [selectedOptions, setSelectedOptions] = useState<Map<string, string[]>>(() => {
+  const [optionDraft, setSelectedOptions] = useState<Map<string, string[]>>(() => {
     const map = new Map<string, string[]>()
     item.optionGroups.forEach((group) => {
       const firstOpt = group.options[0]
@@ -39,6 +40,10 @@ export function ProductDetailModal({
     })
     return map
   })
+  const selectedOptions = new Map(item.optionGroups.map((group) => [
+    group.id,
+    (optionDraft.get(group.id) ?? []).filter((id) => group.options.some((option) => option.id === id)),
+  ]))
 
   // Dynamic price calculation
   const basePrice = minorAmount(item.price)
@@ -61,12 +66,15 @@ export function ProductDetailModal({
     if (group.minSelected > 0 && selected.length < group.minSelected) {
       errors.push(t('storefront.optionMinimum', { count: group.minSelected, group: group.name }))
     }
+    if (group.maxSelected > 0 && selected.length > group.maxSelected) {
+      errors.push(t('takeaway.maximumOptions', { count: group.maxSelected, name: group.name }))
+    }
   })
 
   function toggleOption(groupId: string, optionId: string, maxSelected: number) {
     setSelectedOptions((prev) => {
       const next = new Map(prev)
-      const current = next.get(groupId) ?? []
+      const current = selectedOptions.get(groupId) ?? []
       if (maxSelected === 1) {
         next.set(groupId, [optionId])
       } else {
@@ -85,7 +93,7 @@ export function ProductDetailModal({
   }
 
   function handleAdd() {
-    if (errors.length > 0) return
+    if (unavailable || errors.length > 0) return
     const allSelectedIds: string[] = []
     selectedOptions.forEach((ids) => allSelectedIds.push(...ids))
 
@@ -232,6 +240,11 @@ export function ProductDetailModal({
               </div>
             </div>
 
+            {unavailable ? (
+              <p role="status" className="mt-4 text-sm font-medium text-destructive">{t('wishlist.unavailable')}</p>
+            ) : errors.length > 0 && (
+              <p className="mt-4 text-sm text-destructive">{errors[0]}</p>
+            )}
             {/* Bottom Actions: Stepper + Big Add Button */}
             <div className="mt-6 pt-4 border-t border-border flex items-center gap-3">
               {/* Stepper */}
@@ -263,7 +276,7 @@ export function ProductDetailModal({
               <Button
                 type="button"
                 onClick={handleAdd}
-                disabled={errors.length > 0}
+                disabled={unavailable || errors.length > 0}
                 className="min-h-11 h-auto min-w-0 flex-1 flex-col gap-0.5 whitespace-normal rounded-[10px] bg-primary px-3 py-2 text-sm font-bold text-white shadow-md hover:bg-primary-hover sm:flex-row sm:gap-2"
               >
                 <span>{t('storefront.addToCart')}</span>

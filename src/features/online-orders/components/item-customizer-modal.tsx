@@ -3,12 +3,12 @@ import { decimalAmount, minorAmount } from '@/shared/lib/money'
 import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
 import { Check, Minus, Plus, X } from 'lucide-react'
-import { type MenuItem } from '../../menu/menu.api'
+import { useCurrentPublicMenuItem, type MenuItem } from '../../menu/menu.api'
 import { Button, Dialog, Input, cn } from '../../../shared/ui'
 import { type CartItem } from '../cart'
 
 export function ItemCustomizerModal({
-  item,
+  item: initialItem,
   onClose,
   onConfirm,
 }: {
@@ -17,9 +17,10 @@ export function ItemCustomizerModal({
   onConfirm: (cartItem: CartItem) => void
 }) {
   const { t: translate } = useTranslation()
+  const { item, unavailable } = useCurrentPublicMenuItem(initialItem)
   const [quantity, setQuantity] = useState(1)
   const [note, setNote] = useState('')
-  const [selectedOptions, setSelectedOptions] = useState<Map<string, string[]>>(() => {
+  const [optionDraft, setSelectedOptions] = useState<Map<string, string[]>>(() => {
     const map = new Map<string, string[]>()
     item.optionGroups.forEach((group) => {
       const firstOpt = group.options[0]
@@ -31,6 +32,10 @@ export function ItemCustomizerModal({
     })
     return map
   })
+  const selectedOptions = new Map(item.optionGroups.map((group) => [
+    group.id,
+    (optionDraft.get(group.id) ?? []).filter((id) => group.options.some((option) => option.id === id)),
+  ]))
 
   // Calculate dynamic unit price
   const basePrice = minorAmount(item.price)
@@ -64,7 +69,7 @@ export function ItemCustomizerModal({
   function toggleOption(groupId: string, optionId: string, maxSelected: number) {
     setSelectedOptions((prev) => {
       const next = new Map(prev)
-      const current = next.get(groupId) ?? []
+      const current = selectedOptions.get(groupId) ?? []
       if (maxSelected === 1) {
         next.set(groupId, [optionId])
       } else {
@@ -84,7 +89,7 @@ export function ItemCustomizerModal({
   }
 
   function handleSave() {
-    if (errors.length > 0) return
+    if (unavailable || errors.length > 0) return
     const allOptionIds = Array.from(selectedOptions.values()).flat()
     onConfirm({
       id: crypto.randomUUID(),
@@ -250,6 +255,9 @@ export function ItemCustomizerModal({
             </div>
           </div>
 
+          {unavailable && (
+            <p role="status" className="text-sm font-medium text-destructive">{translate('wishlist.unavailable')}</p>
+          )}
           {errors.length > 0 && (
             <div className="p-3 bg-destructive/10 border border-destructive/20 rounded-lg text-xs text-destructive space-y-1">
               {errors.map((err, i) => (
@@ -273,7 +281,7 @@ export function ItemCustomizerModal({
           <Button
             type="button"
             onClick={handleSave}
-            disabled={errors.length > 0}
+            disabled={unavailable || errors.length > 0}
             className="font-semibold"
           >
             {translate('takeaway.addToCart')}

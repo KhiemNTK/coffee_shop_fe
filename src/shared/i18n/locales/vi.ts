@@ -1484,6 +1484,7 @@ const vi = {
   'takeaway.reorderUncertain':
     'Chưa xác nhận được đơn. Gửi lại cùng nội dung để kiểm tra kết quả; không tạo đơn khác.',
   'takeaway.unavailableItem': 'Món hoặc tùy chọn đã ngừng bán',
+  'takeaway.refreshVoucherPrice': 'Giá món đã đổi. Khi bạn bấm gửi đơn, hệ thống sẽ tính lại tổng tiền với voucher để bạn xác nhận.',
   'takeaway.previousPrice': 'Giá trước:',
   'takeaway.currentTotal': 'Tổng hiện tại:',
   'takeaway.orderingUnavailable': 'Đặt món chưa sẵn sàng. Vui lòng liên hệ cửa hàng.',

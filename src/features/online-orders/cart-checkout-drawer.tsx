@@ -48,6 +48,8 @@ export function CartCheckoutDrawer({
     checkoutCart,
     basketQuote,
     stockBlocked,
+    menuBlocked,
+    menuPriceChanged,
     stockQuote,
     refreshStock,
     activeQuote,
@@ -263,6 +265,9 @@ export function CartCheckoutDrawer({
                         >
                           {item.menuItem.name}
                         </h4>
+                        {!locked && item.menuUnavailable && (
+                          <p className="mt-1 text-xs font-medium text-destructive">{translate('takeaway.unavailableItem')}</p>
+                        )}
                         <p className="text-xs font-semibold text-foreground mt-0.5 tabular-nums">
                           {formatPrice(
                             activeQuote?.items[index]?.unitPrice ?? item.calculatedUnitPrice
@@ -745,7 +750,10 @@ export function CartCheckoutDrawer({
               </span>
             </div>}
 
-            {stockBlocked ? (
+            {menuPriceChanged && (
+              <p role="status" className="text-sm text-muted-foreground">{translate('takeaway.refreshVoucherPrice')}</p>
+            )}
+            {stockBlocked || (menuBlocked && review) ? (
               <Button type="button" size="lg" className="w-full font-bold" disabled={checkoutBusy} onClick={editOrder}>
                 <ArrowLeft size={16} aria-hidden="true" />
                 {translate('takeaway.stockEdit')}
@@ -756,6 +764,7 @@ export function CartCheckoutDrawer({
               className="w-full font-bold"
               disabled={
                 retryWait > 0 ||
+                menuBlocked ||
                 customer.isPending ||
                 customer.isError ||
                 submitMutation.isPending ||
