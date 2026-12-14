@@ -3,6 +3,7 @@ import jsQR from 'jsqr'
 import { defaultMockAdminAuth, defaultMockAdminEmployee, envelope } from './helpers.js'
 import { decimalAmount, minorAmount } from '../src/shared/lib/money.js'
 
+const { default: decodeQr } = jsQR
 const now = new Date('2026-10-04T08:00:00Z')
 const sessionId = '60000000-0000-4000-8000-000000000001'
 const menuId = '60000000-0000-4000-8000-000000000002'
@@ -302,7 +303,7 @@ test('payOS uses the shared gateway, preserves the link across reload, and stays
       const data = canvas.getContext('2d')!.getImageData(0, 0, width, height).data
       return { width, height, data: Array.from(data) }
     })
-    return jsQR(new Uint8ClampedArray(image.data), image.width, image.height)?.data
+    return decodeQr(new Uint8ClampedArray(image.data), image.width, image.height)?.data
   }).toBe(payosQrPayload)
   expect({ creations, recoveries }).toEqual({ creations: 1, recoveries: 1 })
   await expect(page.getByRole('group', { name: 'Chọn cổng thanh toán' })).toHaveCount(0)
