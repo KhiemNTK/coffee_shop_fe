@@ -232,6 +232,7 @@ test('payOS uses the shared gateway, preserves the link across reload, and stays
   let created = false
   let creations = 0
   let recoveries = 0
+  let statusUnavailable = false
   await page.addInitScript(() => localStorage.setItem('coffee_theme', 'dark'))
   const payosLink = `https://pay.payos.vn/web/${'a'.repeat(32)}`
   const payosQrPayload = '0002010102125907FIXTURE6304ABCD'
@@ -248,8 +249,10 @@ test('payOS uses the shared gateway, preserves the link across reload, and stays
     })
   )
   await page.route(`**/api/v1/invoices/${invoice.id}/payment-attempts`, (route) => {
-    if (route.request().method() === 'GET')
+    if (route.request().method() === 'GET') {
+      if (statusUnavailable) return route.fulfill({ status: 503 })
       return route.fulfill({ json: envelope(paged(created ? [payosAttempt] : [])) })
+    }
     creations++
     expect(route.request().postDataJSON().provider).toBe('PAYOS')
     created = true
@@ -316,6 +319,20 @@ test('payOS uses the shared gateway, preserves the link across reload, and stays
   })).toBe(true)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   await page.screenshot({ path: info.outputPath('payos-gateway.png') })
+
+  const checkStatus = page.getByRole('button', { name: 'Kiểm tra trạng thái', exact: true })
+  const rechecking = page.getByRole('status').filter({ hasText: 'Đang kiểm tra lại trạng thái' })
+  statusUnavailable = true
+  await checkStatus.click()
+  await expect(rechecking).toBeVisible()
+  await expect(qr).toBeVisible()
+  await expect(paymentLink).toHaveAttribute('href', payosLink)
+
+  statusUnavailable = false
+  await checkStatus.click()
+  await expect(rechecking).toHaveCount(0)
+  await expect(qr).toBeVisible()
+  expect({ creations, recoveries }).toEqual({ creations: 1, recoveries: 1 })
 })
 
 test('created link survives reads without paymentUrl and paid UI waits for the invoice', async ({
@@ -859,6 +876,17 @@ test('POS reuses the gateway panel after reviewing an actual invoice', async ({ 
   await page.getByRole('button', { name: 'Tạo phiên VNPAY', exact: true }).click()
   await expect(page.getByRole('link', { name: 'Mở thanh toán VNPay' })).toBeVisible()
   expect(posts).toBe(1)
+
+  await page.setViewportSize({ width: page.viewportSize()!.width, height: 560 })
+  const checkout = page.getByRole('dialog')
+  const expiry = checkout.getByText('Hết hạn', { exact: true })
+  const cancel = checkout.getByRole('button', { name: 'Hủy', exact: true })
+  await expiry.scrollIntoViewIfNeeded()
+  await expect(expiry).toBeInViewport({ ratio: 1 })
+  await expect(cancel).toBeInViewport({ ratio: 1 })
+  const expiryBounds = (await expiry.boundingBox())!
+  const cancelBounds = (await cancel.boundingBox())!
+  expect(expiryBounds.y + expiryBounds.height).toBeLessThan(cancelBounds.y)
 })
 
 test('uncertain POS cash checkout cannot change its tender or method', async ({ page }) => {

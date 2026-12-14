@@ -381,6 +381,8 @@ const vi = {
   'payment.reference': 'Mã tham chiếu',
   'payment.attemptReference': 'Phiên thanh toán {{reference}}',
   'payment.awaitingConfirmation': 'Đang chờ xác nhận thanh toán',
+  'payment.recheckingStatus': 'Đang kiểm tra lại trạng thái',
+  'payment.recheckingStatusHint': 'Nếu khách đã chuyển khoản, hãy chờ hệ thống xác nhận trước khi thu tiền lại.',
   'payment.gatewayTabShort': 'QR / Ví điện tử',
   'offer.title': 'Ưu đãi tại quầy',
   'offer.reopen': 'Xem ưu đãi',

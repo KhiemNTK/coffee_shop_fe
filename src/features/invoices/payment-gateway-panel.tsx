@@ -43,6 +43,14 @@ function stillPolling(attempt: PaymentAttempt) {
   return attempt.status === 'PENDING' && Date.now() < Date.parse(attempt.expiresAt) + 30_000
 }
 
+function isTemporaryStatusError(error: Error | null) {
+  if (error instanceof ApiError) {
+    return error.code !== 'CLIENT_RESPONSE_INVALID' &&
+      (error.status === 408 || error.status === 429 || error.status >= 500)
+  }
+  return error instanceof TypeError || (error instanceof DOMException && error.name === 'TimeoutError')
+}
+
 export function PaymentGatewayPanel({
   invoiceId,
   onPaid,
@@ -220,13 +228,28 @@ export function PaymentGatewayPanel({
   ])
 
   const busy = create.isPending || reconcile.isPending || recovery.isPending
-  const failed =
-    create.error ??
-    reconcile.error ??
-    recovery.error ??
-    attempts.error ??
-    invoice.error ??
-    providers.error
+  const actionError = create.error ?? reconcile.error ?? recovery.error
+  const statusError = attempts.error ?? invoice.error
+  const failed = actionError ?? statusError ?? providers.error
+  const canDisplayPendingPayment =
+    invoice.data?.paymentStatus === 'UNPAID' &&
+    (!attempts.error || isTemporaryStatusError(attempts.error)) &&
+    (!invoice.error || isTemporaryStatusError(invoice.error))
+
+  function paymentLink(attempt: PaymentAttempt) {
+    return attempt.paymentUrl ??
+      (create.data?.id === attempt.id ? create.data.paymentUrl : null) ??
+      (recovery.data?.id === attempt.id ? recovery.data.paymentUrl : null)
+  }
+
+  function canDisplayAttempt(attempt: PaymentAttempt) {
+    return canDisplayPendingPayment && attempt.status === 'PENDING' &&
+      Date.parse(attempt.expiresAt) > now
+  }
+
+  const showingLastKnownPayment = Boolean(statusError) &&
+    list.some((attempt) => canDisplayAttempt(attempt) && paymentLink(attempt))
+  const displayedError = actionError ?? (showingLastKnownPayment ? null : statusError) ?? providers.error
   const retryWait = useRetryAfter(failed)
   const available =
     retryWait === 0 &&
@@ -349,7 +372,7 @@ export function PaymentGatewayPanel({
               </p>
             </div>
           )}
-          {failed && <ApiErrorAlert error={failed} />}
+          {displayedError && <ApiErrorAlert error={displayedError} />}
           {providers.data && !selectedProvider && (
             <p role="status" className="text-sm">
               {translate('payment.notConfigured')}
@@ -433,21 +456,12 @@ export function PaymentGatewayPanel({
             <p className="text-sm text-muted-foreground">{translate('payment.noAttempts')}</p>
           )}
           {list.map((attempt) => {
-            const link =
-              attempt.paymentUrl ??
-              (create.data?.id === attempt.id ? create.data.paymentUrl : null) ??
-              (recovery.data?.id === attempt.id ? recovery.data.paymentUrl : null)
+            const link = paymentLink(attempt)
             const isPayos = attempt.provider === 'PAYOS'
             const qrValue = isPayos
               ? (create.data?.id === attempt.id ? create.data.paymentQrPayload : null) ??
                 (recovery.data?.id === attempt.id ? recovery.data.paymentQrPayload : null)
               : link
-            const linkActive =
-              attempt.status === 'PENDING' &&
-              Date.parse(attempt.expiresAt) > now &&
-              !attempts.isError &&
-              !invoice.isError &&
-              invoice.data?.paymentStatus === 'UNPAID'
             return (
               <article
                 key={attempt.id}
@@ -464,7 +478,7 @@ export function PaymentGatewayPanel({
                   <AttemptStatusBadge status={attempt.status} />
                 </header>
                 <div className="grid min-w-0 gap-4 p-4">
-                  {link && linkActive && (
+                  {link && canDisplayAttempt(attempt) && (
                     <div className="grid min-w-0 gap-4">
                       <div className="text-center">
                         <p className="mb-1 text-xs text-muted-foreground">
@@ -492,8 +506,15 @@ export function PaymentGatewayPanel({
                               aria-hidden="true"
                               className="size-2 shrink-0 rounded-full bg-amber-500 motion-safe:animate-pulse"
                             />
-                            {translate('payment.awaitingConfirmation')}
+                            {translate(showingLastKnownPayment
+                              ? 'payment.recheckingStatus'
+                              : 'payment.awaitingConfirmation')}
                           </p>
+                          {showingLastKnownPayment && (
+                            <p className="text-center text-xs text-muted-foreground">
+                              {translate('payment.recheckingStatusHint')}
+                            </p>
+                          )}
                           <a
                             href={link}
                             target="_blank"
@@ -529,7 +550,7 @@ export function PaymentGatewayPanel({
                       <dd className="text-foreground">{formatDateTime(attempt.expiresAt)}</dd>
                     </div>
                   </dl>
-                  {!link && linkActive && can('/payment-attempts_create') && (
+                  {!link && !statusError && canDisplayAttempt(attempt) && can('/payment-attempts_create') && (
                     <Button
                       type="button"
                       variant="outline"

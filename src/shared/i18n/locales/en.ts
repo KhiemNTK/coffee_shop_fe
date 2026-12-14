@@ -380,6 +380,8 @@ const en: Record<keyof typeof vi, string> = {
   'payment.reference': 'Payment reference',
   'payment.attemptReference': 'Payment attempt {{reference}}',
   'payment.awaitingConfirmation': 'Awaiting payment confirmation',
+  'payment.recheckingStatus': 'Rechecking payment status',
+  'payment.recheckingStatusHint': 'If the customer has already paid, wait for confirmation before collecting payment again.',
   'payment.gatewayTabShort': 'QR / E-wallet',
   'offer.title': 'In-store offer',
   'offer.reopen': 'View offer',

@@ -287,7 +287,10 @@ export function CheckoutModal({
           onClose()
       }}
       maxWidth={invoice ? 'sm' : 'xl'}
-      className="rounded-2xl p-4 sm:p-6"
+      className={cn(
+        'rounded-2xl',
+        invoice ? 'p-4 sm:p-6' : 'overflow-hidden p-0 open:flex open:flex-col',
+      )}
     >
       {invoice ? (
         <div className="py-2 text-center">
@@ -347,7 +350,8 @@ export function CheckoutModal({
           </DialogFooter>
         </div>
       ) : (
-        <div>
+        <>
+          <div className="min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-6">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-3 text-xl font-bold text-foreground">
               <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary dark:text-emerald-300">
@@ -673,7 +677,9 @@ export function CheckoutModal({
             </div>
           </div>
 
-          <DialogFooter className="sticky bottom-0 z-10 mt-4 gap-2 bg-card py-3 sm:mt-5">
+          </div>
+
+          <DialogFooter className="mt-0 shrink-0 px-4 py-3 sm:px-6">
             <Button
               type="button"
               variant="outline"
@@ -715,7 +721,7 @@ export function CheckoutModal({
               </Button>
             )}
           </DialogFooter>
-        </div>
+        </>
       )}
     </Dialog>
   )
