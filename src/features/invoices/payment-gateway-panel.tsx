@@ -437,6 +437,11 @@ export function PaymentGatewayPanel({
               attempt.paymentUrl ??
               (create.data?.id === attempt.id ? create.data.paymentUrl : null) ??
               (recovery.data?.id === attempt.id ? recovery.data.paymentUrl : null)
+            const isPayos = attempt.provider === 'PAYOS'
+            const qrValue = isPayos
+              ? (create.data?.id === attempt.id ? create.data.paymentQrPayload : null) ??
+                (recovery.data?.id === attempt.id ? recovery.data.paymentQrPayload : null)
+              : link
             const linkActive =
               attempt.status === 'PENDING' &&
               Date.parse(attempt.expiresAt) > now &&
@@ -469,13 +474,15 @@ export function PaymentGatewayPanel({
                           {formatPrice(attempt.amount)}
                         </p>
                       </div>
-                      <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] items-center gap-4">
-                        <div
-                          ref={qrFrame}
-                          className="mx-auto w-fit max-w-full rounded-lg border border-neutral-200 bg-white p-3 shadow-sm"
-                        >
-                          <PaymentQr value={link} />
-                        </div>
+                      <div ref={qrFrame} className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] items-center gap-4">
+                        {qrValue && (
+                          <div className="mx-auto w-fit max-w-full rounded-lg border border-neutral-200 bg-white p-3 shadow-sm">
+                            <PaymentQr
+                              value={qrValue}
+                              label={isPayos ? translate('payment.bankQrLabel') : undefined}
+                            />
+                          </div>
+                        )}
                         <div className="grid min-w-0 gap-4">
                           <p
                             role="status"
@@ -499,7 +506,9 @@ export function PaymentGatewayPanel({
                             })}
                           </a>
                           <p className="text-xs leading-relaxed text-muted-foreground">
-                            {translate('payment.qrLinkHint')}
+                            {translate(isPayos
+                              ? qrValue ? 'payment.bankQrHint' : 'payment.bankQrOnPayos'
+                              : 'payment.qrLinkHint')}
                           </p>
                         </div>
                       </div>

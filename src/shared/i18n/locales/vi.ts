@@ -817,6 +817,9 @@ const vi = {
   'payment.soundUnavailable':
     'Chưa phát được âm thanh. Trạng thái thanh toán trên màn hình vẫn là thông tin cần kiểm tra.',
   'payment.qrLinkLabel': 'Mã QR mở trang thanh toán',
+  'payment.bankQrLabel': 'Mã VietQR chuyển khoản payOS',
+  'payment.bankQrHint': 'Quét bằng ứng dụng ngân hàng. Kiểm tra số tiền và thông tin nhận trước khi chuyển khoản.',
+  'payment.bankQrOnPayos': 'Mở trang thanh toán payOS để quét mã VietQR của giao dịch này.',
   'payment.qrLinkHint':
     'Quét bằng camera điện thoại để mở trang thanh toán. Đây là QR liên kết, không phải mã VietQR chuyển khoản trực tiếp.',
   'payment.qrUnavailable': 'Không tạo được mã QR. Vui lòng dùng liên kết.',

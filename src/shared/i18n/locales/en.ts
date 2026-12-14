@@ -832,6 +832,9 @@ const en: Record<keyof typeof vi, string> = {
   'payment.soundUnavailable':
     'Audio could not be played. Always check the payment status shown on screen.',
   'payment.qrLinkLabel': 'QR code to open the payment page',
+  'payment.bankQrLabel': 'payOS bank transfer VietQR',
+  'payment.bankQrHint': 'Scan with your banking app and check the amount and recipient before paying.',
+  'payment.bankQrOnPayos': 'Open the payOS checkout page to scan the VietQR for this payment.',
   'payment.qrLinkHint':
     'Scan with your phone camera to open the payment page. This is a link QR, not a direct bank-transfer VietQR.',
   'payment.qrUnavailable': 'Could not generate the QR code. Please use the link.',

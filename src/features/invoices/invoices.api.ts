@@ -122,6 +122,7 @@ export const paymentAttemptSchema = z.object({
     }, 'Unsafe payment URL')
     .nullable()
     .optional(),
+  paymentQrPayload: z.string().max(1024).regex(/^000201.*6304[0-9a-f]{4}$/i).nullish(),
   createdAt: z.string(),
   updatedAt: z.string(),
 })

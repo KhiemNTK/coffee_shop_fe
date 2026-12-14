@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import jsQR from 'jsqr'
 import { defaultMockAdminAuth, defaultMockAdminEmployee, envelope } from './helpers.js'
 import { decimalAmount, minorAmount } from '../src/shared/lib/money.js'
 
@@ -7,7 +8,7 @@ const sessionId = '60000000-0000-4000-8000-000000000001'
 const menuId = '60000000-0000-4000-8000-000000000002'
 const itemId = '60000000-0000-4000-8000-000000000003'
 const invoice = {
-  id: 'invoice-gateway',
+  id: '60000000-0000-4000-8000-000000000004',
   invoiceNumber: 'GATEWAY-001',
   subTotal: '35000',
   discountAmount: '0',
@@ -104,7 +105,7 @@ async function setup(
   await page.route('**/api/v1/invoices?*', (route) =>
     route.fulfill({ json: envelope(paged([invoice])) })
   )
-  await page.route('**/api/v1/invoices/invoice-gateway', (route) =>
+  await page.route(`**/api/v1/invoices/${invoice.id}`, (route) =>
     route.fulfill({
       json: envelope({
         ...invoice,
@@ -113,7 +114,7 @@ async function setup(
       }),
     })
   )
-  await page.route('**/api/v1/invoices/invoice-gateway/payment-attempts', (route) =>
+  await page.route(`**/api/v1/invoices/${invoice.id}/payment-attempts`, (route) =>
     route.fulfill({ json: envelope(paged(options.attempts?.() ?? [])) })
   )
 }
@@ -232,6 +233,7 @@ test('payOS uses the shared gateway, preserves the link across reload, and stays
   let recoveries = 0
   await page.addInitScript(() => localStorage.setItem('coffee_theme', 'dark'))
   const payosLink = `https://pay.payos.vn/web/${'a'.repeat(32)}`
+  const payosQrPayload = '0002010102125907FIXTURE6304ABCD'
   const payosAttempt = { ...attempt, provider: 'PAYOS', merchantReference: '1000000000' }
   if (info.project.name === 'mobile') await page.setViewportSize({ width: 320, height: 844 })
   await setup(page, { attempts: () => (created ? [payosAttempt] : []) })
@@ -244,17 +246,21 @@ test('payOS uses the shared gateway, preserves the link across reload, and stays
       ]),
     })
   )
-  await page.route('**/api/v1/invoices/invoice-gateway/payment-attempts', (route) => {
+  await page.route(`**/api/v1/invoices/${invoice.id}/payment-attempts`, (route) => {
     if (route.request().method() === 'GET')
       return route.fulfill({ json: envelope(paged(created ? [payosAttempt] : [])) })
     creations++
     expect(route.request().postDataJSON().provider).toBe('PAYOS')
     created = true
-    return route.fulfill({ json: envelope({ ...payosAttempt, paymentUrl: payosLink }) })
+    return route.fulfill({ json: envelope({
+      ...payosAttempt, paymentUrl: payosLink, paymentQrPayload: payosQrPayload,
+    }) })
   })
   await page.route('**/api/v1/payment-attempts/attempt-gateway/payment-link', (route) => {
     recoveries++
-    return route.fulfill({ json: envelope({ ...payosAttempt, paymentUrl: payosLink }) })
+    return route.fulfill({ json: envelope({
+      ...payosAttempt, paymentUrl: payosLink, paymentQrPayload: payosQrPayload,
+    }) })
   })
   await openGateway(page)
   await expect(page.getByRole('button', { name: 'VNPay', exact: true })).toBeDisabled()
@@ -275,7 +281,6 @@ test('payOS uses the shared gateway, preserves the link across reload, and stays
     payosLink
   )
   await page.reload()
-  await page.getByTitle('Xem chi tiết & Thanh toán').click()
   await page
     .getByRole('button', { name: 'Cổng thanh toán (VNPay / MoMo / payOS)', exact: true })
     .click()
@@ -284,13 +289,21 @@ test('payOS uses the shared gateway, preserves the link across reload, and stays
   await expect(paymentLink).toHaveAttribute('href', payosLink)
   await paymentLink.scrollIntoViewIfNeeded()
   await expect(paymentLink).toBeInViewport({ ratio: 1 })
-  const qr = page.getByRole('img', { name: 'Mã QR mở trang thanh toán', exact: true })
+  const qr = page.getByRole('img', { name: 'Mã VietQR chuyển khoản payOS', exact: true })
   await expect(qr).toBeVisible()
   const qrBounds = await qr.boundingBox()
   expect(Math.abs(qrBounds!.width - qrBounds!.height)).toBeLessThan(1)
   await expect.poll(() => qr.evaluate((node) => Array.from((node as HTMLCanvasElement)
     .getContext('2d')!.getImageData(0, 0, 1, 1).data))).toEqual([255, 255, 255, 255])
-  await expect(page.getByText('Đây là QR liên kết', { exact: false })).toBeVisible()
+  await expect.poll(async () => {
+    const image = await qr.evaluate((node) => {
+      const canvas = node as HTMLCanvasElement
+      const { width, height } = canvas
+      const data = canvas.getContext('2d')!.getImageData(0, 0, width, height).data
+      return { width, height, data: Array.from(data) }
+    })
+    return jsQR(new Uint8ClampedArray(image.data), image.width, image.height)?.data
+  }).toBe(payosQrPayload)
   expect({ creations, recoveries }).toEqual({ creations: 1, recoveries: 1 })
   await expect(page.getByRole('group', { name: 'Chọn cổng thanh toán' })).toHaveCount(0)
   await qr.scrollIntoViewIfNeeded()
@@ -311,7 +324,7 @@ test('created link survives reads without paymentUrl and paid UI waits for the i
   let paid = false
   let status = 'PENDING'
   await setup(page, { attempts: () => (created ? [{ ...attempt, status }] : []), paid: () => paid })
-  await page.route('**/api/v1/invoices/invoice-gateway/payment-attempts', (route) => {
+  await page.route(`**/api/v1/invoices/${invoice.id}/payment-attempts`, (route) => {
     if (route.request().method() === 'GET') return route.fallback()
     created = true
     return route.fulfill({ json: envelope({ ...attempt, paymentUrl: link }) })
@@ -487,7 +500,7 @@ test('uncertain manual collection keeps the original method and tender', async (
   const bodies: Record<string, unknown>[] = []
   let paid = false
   await setup(page, { permissions: [...permissions, '/invoices_void'], paid: () => paid })
-  await page.route('**/api/v1/invoices/invoice-gateway/payment', (route) => {
+  await page.route(`**/api/v1/invoices/${invoice.id}/payment`, (route) => {
     bodies.push(route.request().postDataJSON())
     if (bodies.length === 1) return route.abort()
     paid = true
@@ -516,7 +529,7 @@ test('a paid invoice read releases an uncertain manual collection without anothe
   let paid = false
   let writes = 0
   await setup(page, { permissions: [...permissions, '/invoices_void'], paid: () => paid })
-  await page.route('**/api/v1/invoices/invoice-gateway/payment', (route) => {
+  await page.route(`**/api/v1/invoices/${invoice.id}/payment`, (route) => {
     writes++
     paid = true
     return route.abort()
@@ -536,7 +549,7 @@ test('a paid invoice read releases an uncertain manual collection without anothe
 test('uncertain creation freezes provider and retry reuses the same key', async ({ page }) => {
   const bodies: Record<string, unknown>[] = []
   await setup(page)
-  await page.route('**/api/v1/invoices/invoice-gateway/payment-attempts', (route) => {
+  await page.route(`**/api/v1/invoices/${invoice.id}/payment-attempts`, (route) => {
     if (route.request().method() === 'GET') return route.fallback()
     bodies.push(route.request().postDataJSON())
     return bodies.length === 1
@@ -576,7 +589,7 @@ test('expired URL disappears on time without creating a replacement', async ({ p
   let created = false
   let posts = 0
   await setup(page, { attempts: () => (created ? [expiring] : []) })
-  await page.route('**/api/v1/invoices/invoice-gateway/payment-attempts', (route) => {
+  await page.route(`**/api/v1/invoices/${invoice.id}/payment-attempts`, (route) => {
     if (route.request().method() === 'GET') return route.fallback()
     posts++
     created = true
@@ -595,7 +608,7 @@ test('MoMo creation has a 35 second budget without changing default GET deadline
   page,
 }, info) => {
   await setup(page)
-  await page.route('**/api/v1/invoices/invoice-gateway/payment-attempts', (route) =>
+  await page.route(`**/api/v1/invoices/${invoice.id}/payment-attempts`, (route) =>
     route.request().method() === 'GET'
       ? route.fallback()
       : route.fulfill({
@@ -633,7 +646,7 @@ test('reopens the same payment QR after a detail-tab change and reload', async (
   let creations = 0
   let recoveries = 0
   await setup(page, { attempts: () => (created ? [attempt] : []) })
-  await page.route('**/api/v1/invoices/invoice-gateway/payment-attempts', (route) => {
+  await page.route(`**/api/v1/invoices/${invoice.id}/payment-attempts`, (route) => {
     if (route.request().method() === 'GET') return route.fallback()
     created = true
     creations++
@@ -660,7 +673,6 @@ test('reopens the same payment QR after a detail-tab change and reload', async (
     link
   )
   await page.reload()
-  await page.getByTitle('Xem chi tiết & Thanh toán').click()
   await page
     .getByRole('button', { name: 'Cổng thanh toán (VNPay / MoMo / payOS)', exact: true })
     .click()
@@ -677,7 +689,7 @@ test('reopens the same payment QR after a detail-tab change and reload', async (
 
 test('unsafe gateway URL is rejected before link or QR rendering', async ({ page }) => {
   await setup(page)
-  await page.route('**/api/v1/invoices/invoice-gateway/payment-attempts', (route) =>
+  await page.route(`**/api/v1/invoices/${invoice.id}/payment-attempts`, (route) =>
     route.request().method() === 'GET'
       ? route.fallback()
       : route.fulfill({ json: envelope({ ...attempt, paymentUrl: 'javascript:alert(1)' }) })
@@ -833,7 +845,7 @@ test('POS reuses the gateway panel after reviewing an actual invoice', async ({ 
       ),
     })
   )
-  await page.route('**/api/v1/invoices/invoice-gateway/payment-attempts', (route) => {
+  await page.route(`**/api/v1/invoices/${invoice.id}/payment-attempts`, (route) => {
     if (route.request().method() === 'GET') return route.fallback()
     posts++
     return route.fulfill({ json: envelope({ ...attempt, paymentUrl: link }) })
